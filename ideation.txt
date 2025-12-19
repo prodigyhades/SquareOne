@@ -1,0 +1,10 @@
+- Synergy
+- integration with already existing project. 
+MAINTAIN A JOURNAL
+
+- behaviour analysis
+- owes/owned/net worth graph
+
+
+VOCAB: 
+1. Self-inflating rating: collusion, sybil attack

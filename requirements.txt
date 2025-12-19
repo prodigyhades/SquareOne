@@ -1,0 +1,5 @@
+Django>=5.0
+django-htmx
+django-extensions
+django-debug-toolbar
+black
