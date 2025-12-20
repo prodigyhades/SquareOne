@@ -69,7 +69,7 @@ def add_transaction(request):
         description = request.POST.get('description', 'Expense')
         
         if amount <= 0:
-            return HttpResponseBadRequest("Amount must be positive")
+            return HttpResponse('<div class="bg-red-500/10 border border-red-500/50 p-3 rounded text-red-500 text-sm font-bold text-center">Amount must be positive</div>')
 
         # Check if Group Expense
         group_id = request.POST.get('group_id')
@@ -137,7 +137,7 @@ def add_transaction(request):
             return HttpResponse("Transaction Added")
         
     except Exception as e:
-        return HttpResponseBadRequest(str(e))
+        return HttpResponse(f'<div class="bg-red-500/10 border border-red-500/50 p-3 rounded text-red-500 text-sm font-bold text-center">Error: {str(e)}</div>')
 
 @login_required
 @require_POST
