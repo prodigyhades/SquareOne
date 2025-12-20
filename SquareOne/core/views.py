@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from .services import TransactionService
 from .selectors import get_net_balances, get_profile, get_active_promises
 from django.contrib.auth.models import User
-from .models import Promise
+from .models import Promise, Group
 
 @login_required
 def dashboard(request):
@@ -38,44 +38,83 @@ def dashboard(request):
 def add_transaction(request):
     """
     HTMX: Adds a transaction.
-    Uses TransactionService.
+    Handles P2P (Legacy) and Group Expenses (Phase 6).
     """
     try:
-        credit_username = request.POST.get('credit_user')
+        # Common fields
         amount = float(request.POST.get('amount'))
-        date_str = request.POST.get('due_date') # Format: YYYY-MM-DD from HTML date input
+        description = request.POST.get('description', 'Expense')
         
-        # Simple validation
         if amount <= 0:
             return HttpResponseBadRequest("Amount must be positive")
-            
-        credit_user = User.objects.get(username=credit_username)
-        
-        due_date = None
-        if date_str:
-            from django.utils.dateparse import parse_date
-            import datetime
-            from django.utils import timezone
-            parsed_date = parse_date(date_str)
-            if parsed_date:
-                # Convert date to datetime (end of day or current time? Usually EOD for deadlines, but let's keep it simple: Start of day in current time, or just naive conversion + make aware)
-                # Actually, models.DateTimeField expects a datetime.
-                # Let's clean this up:
-                due_date = timezone.make_aware(datetime.datetime.combine(parsed_date, datetime.time.max))
 
-        # Use TransactionService
-        TransactionService.create_transaction(
-            debit_user=credit_user, # The selected user (e.g. Alice) owes me (splits). Or I paid for them.
-            credit_user=request.user, # I paid.
-            amount=amount,
-            transaction_type='EXPENSE',
-            due_date=due_date
-        )
+        # Check if Group Expense
+        group_id = request.POST.get('group_id')
+        
+        if group_id:
+            # Group Expense Logic
+            group = get_object_or_404(Group, pk=group_id)
+            payer_username = request.POST.get('payer')
+            payer = User.objects.get(username=payer_username)
+            split_type = request.POST.get('split_type', 'EQUAL')
+            
+            member_data = []
+            members = group.members.all()
+            for m in members:
+                # Get value from dynamic input
+                val = request.POST.get(f'split_val_{m.id}')
+                if val:
+                    member_data.append({'user': m, 'value': float(val)})
+                elif split_type == 'EQUAL':
+                     member_data.append({'user': m})
+            
+            TransactionService.create_expense(
+                payer=payer,
+                amount=amount,
+                description=description,
+                split_type=split_type,
+                member_data=member_data,
+                group=group
+            )
+            # Return success message or re-render
+            # Using HTMX, we might want to close modal and refresh list.
+            # Returning a script to close modal and trigger refresh is easiest for now.
+            return HttpResponse("""
+                <div class="fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded shadow-lg animate-fade-in-out">
+                    Expense Added!
+                </div>
+                <script>
+                    document.getElementById('add-expense-modal').remove();
+                    htmx.ajax('GET', '/groups/{}/', '#main-content');
+                </script>
+            """.format(group_id))
+
+        else:
+            # Legacy P2P Logic
+            credit_username = request.POST.get('credit_user')
+            credit_user = User.objects.get(username=credit_username)
+            date_str = request.POST.get('due_date') 
+            
+            due_date = None
+            if date_str:
+                from django.utils.dateparse import parse_date
+                import datetime
+                from django.utils import timezone
+                parsed_date = parse_date(date_str)
+                if parsed_date:
+                    due_date = timezone.make_aware(datetime.datetime.combine(parsed_date, datetime.time.max))
+
+            TransactionService.create_transaction(
+                debit_user=credit_user, 
+                credit_user=request.user, 
+                amount=amount,
+                transaction_type='EXPENSE',
+                due_date=due_date
+            )
+            return HttpResponse("Transaction Added")
         
     except Exception as e:
         return HttpResponseBadRequest(str(e))
-    
-    return HttpResponse("Transaction Added")
 
 @login_required
 @require_POST
@@ -108,6 +147,76 @@ def settle_debt(request):
 
     except Exception as e:
         return HttpResponseBadRequest(str(e))
+
+@login_required
+@require_POST
+def create_group(request):
+    """
+    HTMX: Create a new group.
+    """
+    try:
+        name = request.POST.get('name')
+        member_ids = request.POST.getlist('members') # Expecting list of IDs
+        
+        if not name:
+            return HttpResponseBadRequest("Group name required")
+            
+        group = Group.objects.create(name=name)
+        group.members.add(request.user) # Add self
+        
+        if member_ids:
+            group.members.add(*member_ids)
+            
+        # Return the new group list item for the sidebar
+        return render(request, 'core/partials/sidebar_group_item.html', {'group': group})
+    except Exception as e:
+         return HttpResponseBadRequest(str(e))
+
+@login_required
+def group_detail(request, group_id):
+    """
+    HTMX: Returns the dashboard content filtered for a specific group.
+    """
+    group = get_object_or_404(Group, pk=group_id, members=request.user)
+    expenses = group.expenses.order_by('-created_at')
+    groups = request.user.expense_groups.all()
+    
+    context = {
+        'group': group,
+        'expenses': expenses,
+        'user': request.user,
+        'groups': groups
+    }
+    return render(request, 'core/group_detail.html', context)
+
+@login_required
+def group_add_expense(request, group_id):
+    """
+    Renders the Add Expense form for a group.
+    """
+    group = get_object_or_404(Group, pk=group_id, members=request.user)
+    context = {
+        'group': group,
+        'members': group.members.all()
+    }
+    return render(request, 'core/partials/add_expense_modal.html', context)
+
+@login_required
+def get_split_form(request):
+    """
+    HTMX: Returns the specific input fields based on Split Type.
+    """
+    split_type = request.GET.get('split_type')
+    group_id = request.GET.get('group_id')
+    group = get_object_or_404(Group, pk=group_id)
+    members = group.members.all()
+    
+    context = {
+        'split_type': split_type,
+        'members': members,
+        'group': group
+    }
+    return render(request, 'core/partials/split_inputs.html', context)
 
 @login_required
 @require_POST

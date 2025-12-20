@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import LedgerEntry, Profile, Relationship
 from django.contrib.auth.models import User
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Any
 import math
 import heapq
 
@@ -50,12 +50,123 @@ class ScoringService:
         
         return base_impact * damping_factor
 
+class SplitStrategy:
+    """
+    Strategy Pattern for calculating expense splits.
+    """
+    @staticmethod
+    def calculate_splits(split_type: str, total_amount: float, member_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Calculates how much each member owes.
+        member_data: List of dicts [{'user': User, 'value': float (optional)}]
+        Returns: List of dicts [{'user': User, 'amount': float}]
+        """
+        splits = []
+        count = len(member_data)
+        if count == 0:
+            return []
+
+        if split_type == 'EQUAL':
+            # Split equally
+            share = round(total_amount / count, 2)
+            # Handle rounding difference on the first person (or last)
+            # Simplification: Just give everyone share, ignore fractions of cents for MVP?
+            # Better: Sum shares, add diff to first.
+            total_allocated = share * count
+            diff = total_amount - total_allocated
+            
+            for i, m in enumerate(member_data):
+                amt = share
+                if i == 0:
+                    amt += diff
+                splits.append({'user': m['user'], 'amount': amt})
+
+        elif split_type == 'EXACT':
+            # Value is exact amount
+            total_claimed = sum(m.get('value', 0) for m in member_data)
+            if abs(total_claimed - total_amount) > 0.05:
+                raise ValueError(f"Amounts do not sum to total. Sum: {total_claimed}, Total: {total_amount}")
+            
+            for m in member_data:
+                splits.append({'user': m['user'], 'amount': m.get('value', 0)})
+
+        elif split_type == 'PERCENT':
+            # Value is percentage (0-100)
+            total_percent = sum(m.get('value', 0) for m in member_data)
+            if abs(total_percent - 100) > 0.1:
+                raise ValueError(f"Percentages do not sum to 100. Sum: {total_percent}")
+            
+            check_sum = 0.0
+            for i, m in enumerate(member_data):
+                # Calculate share
+                share = round(total_amount * (m.get('value', 0) / 100.0), 2)
+                if i == count - 1:
+                    # Adjust last to match total exactly
+                    share = total_amount - check_sum
+                else:
+                    check_sum += share
+                
+                splits.append({'user': m['user'], 'amount': share})
+        
+        return splits
+
 class TransactionService:
     """
     Handles creation of complex objects (Expenses + Splits + Ledger Entries).
     Uses Atomic Transactions.
     """
     
+    @staticmethod
+    @transaction.atomic
+    def create_expense(payer: User, amount: float, description: str, split_type: str, member_data: List[Dict[str, Any]], group=None):
+        """
+        Creates an Expense and corresponding LedgerEntries (and Promises).
+        """
+        # 1. Create Expense Record
+        from .models import Expense, Promise # Avoid circular import
+        
+        expense = Expense.objects.create(
+            payer=payer,
+            group=group,
+            amount=amount,
+            description=description,
+            split_type=split_type
+        )
+        
+        # 2. Calculate Splits
+        splits = SplitStrategy.calculate_splits(split_type, amount, member_data)
+        
+        # 3. Create Ledger Entries & Promises for each split
+        for split in splits:
+            debtor = split['user']
+            debt_amount = split['amount']
+            
+            if debtor == payer:
+                continue # Skip self-debt
+                
+            if debt_amount <= 0:
+                continue
+
+            # Create Ledger Entry
+            LedgerEntry.objects.create(
+                expense=expense,
+                debit_user=debtor,
+                credit_user=payer,
+                amount=debt_amount,
+                transaction_type='EXPENSE'
+            )
+            
+            # Create Promise
+            Promise.objects.create(
+                borrower=debtor,
+                lender=payer,
+                amount=debt_amount,
+                status=Promise.State.DUE,
+                original_due_date=timezone.now() + datetime.timedelta(days=30)
+            )
+            
+        return expense
+
     @staticmethod
     @transaction.atomic
     def process_forgiveness(debtor: Profile, creditor: Profile, amount: float):

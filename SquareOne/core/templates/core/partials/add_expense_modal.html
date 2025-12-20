@@ -1,0 +1,56 @@
+<dialog id="add-expense-modal" class="bg-zinc-950 text-white border border-zinc-800 rounded-xl p-0 w-full max-w-lg backdrop:bg-black/90 shadow-2xl open" open>
+    <div class="p-6 border-b border-zinc-800 flex justify-between items-center bg-zinc-900">
+        <h3 class="text-xl font-bold tracking-tight">Add Expense to <span class="text-amber-500">{{ group.name }}</span></h3>
+        <button onclick="this.closest('dialog').remove()" class="text-zinc-500 hover:text-white text-2xl leading-none">&times;</button>
+    </div>
+    
+    <form hx-post="{% url 'add_transaction' %}" hx-swap="none" class="p-6 space-y-6">
+        <input type="hidden" name="group_id" value="{{ group.id }}">
+        
+        <!-- Amount & Description -->
+        <div class="grid grid-cols-2 gap-4">
+            <div class="col-span-2">
+                <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Description</label>
+                <input type="text" name="description" class="w-full bg-black border border-zinc-700 rounded p-3 text-lg text-white focus:border-amber-500 outline-none" placeholder="What is this for?" required>
+            </div>
+            <div>
+                 <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Amount</label>
+                 <input type="number" name="amount" class="w-full bg-black border border-zinc-700 rounded p-3 text-2xl text-white focus:border-amber-500 outline-none font-mono" placeholder="0.00" required step="0.01">
+            </div>
+             <div>
+                 <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Paid By</label>
+                 <select name="payer" class="w-full bg-black border border-zinc-700 rounded p-3 text-white focus:border-amber-500 outline-none h-[58px]">
+                     {% for m in members %}
+                        <option value="{{ m.username }}" {% if m == user %}selected{% endif %}>{{ m.username }}</option>
+                     {% endfor %}
+                 </select>
+            </div>
+        </div>
+
+        <!-- Split Type Selector -->
+        <div>
+            <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Split Method</label>
+            <select name="split_type" 
+                    hx-get="{% url 'get_split_form' %}" 
+                    hx-vals='{"group_id": "{{ group.id }}"}'
+                    hx-target="#split-inputs-container"
+                    class="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-white focus:border-amber-500 outline-none">
+                <option value="EQUAL">Equal Split</option>
+                <option value="PERCENT">Percentage Split</option>
+                <option value="EXACT">Exact Amount</option>
+            </select>
+        </div>
+
+        <!-- Dynamic Split Inputs -->
+        <div id="split-inputs-container">
+             {% include 'core/partials/split_inputs.html' with split_type='EQUAL' members=members %}
+        </div>
+        
+        <div class="pt-4 border-t border-zinc-800 flex justify-end gap-3">
+            <button type="button" onclick="this.closest('dialog').remove()" class="text-zinc-400 hover:text-white px-4 py-2 font-medium">Cancel</button>
+            <button type="submit" id="submit-expense-btn" class="bg-amber-600 hover:bg-amber-500 text-black font-bold px-6 py-2 rounded-lg transition-all shadow-lg shadow-amber-900/20">
+                Save Expense
+            </button>
+        </div>
+    </form>
+</dialog>
