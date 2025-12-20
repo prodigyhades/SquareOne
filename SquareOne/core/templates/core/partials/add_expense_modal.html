@@ -1,0 +1,65 @@
+<dialog id="add-expense-modal" class="bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-800 rounded-xl p-0 w-full max-w-lg backdrop:bg-zinc-900/50 dark:backdrop:bg-black/90 shadow-2xl">
+    <div class="p-6 border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center bg-zinc-50 dark:bg-zinc-900">
+        <h3 class="text-xl font-bold tracking-tight">Add Expense to <span class="text-amber-600 dark:text-amber-500">{{ group.name }}</span></h3>
+        <button onclick="this.closest('dialog').remove()" class="text-zinc-400 hover:text-zinc-900 dark:hover:text-white text-2xl leading-none transition-colors">&times;</button>
+    </div>
+    
+    <form hx-post="{% url 'add_transaction' %}" hx-target="#expense-form-errors" hx-swap="innerHTML" class="p-6 space-y-6">
+        <input type="hidden" name="group_id" value="{{ group.id }}">
+        
+        <div id="expense-form-errors" class="text-red-500 text-sm font-bold"></div>
+
+        <!-- Amount & Description -->
+        <div class="grid grid-cols-2 gap-4">
+            <div class="col-span-2">
+                <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Description</label>
+                <input type="text" name="description" class="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 rounded p-3 text-lg text-zinc-900 dark:text-white focus:border-amber-500 outline-none transition-colors" placeholder="What is this for?" required>
+            </div>
+            <div>
+                <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Amount</label>
+                <input type="number" name="amount" class="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 rounded p-3 text-2xl text-zinc-900 dark:text-white focus:border-amber-500 outline-none font-mono transition-colors" placeholder="0.00" required step="0.01">
+            </div>
+            <div>
+                <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Paid By</label>
+                <select name="payer" class="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 rounded p-3 text-zinc-900 dark:text-white focus:border-amber-500 outline-none h-[58px] transition-colors">
+                    {% for m in members %}
+                    <option value="{{ m.username }}" {% if m == user %}selected{% endif %}>{{ m.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Split Type Selector -->
+        <div>
+            <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Split Method</label>
+            <select name="split_type" 
+                    hx-get="{% url 'get_split_form' %}" 
+                    hx-include="[name='group_id']"
+                    hx-target="#split-inputs-container"
+                    hx-trigger="change"
+                    class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded p-2 text-zinc-900 dark:text-white focus:border-amber-500 outline-none transition-colors">
+                <option value="EQUAL">Equal Split</option>
+                <option value="PERCENT">Percentage Split</option>
+                <option value="EXACT">Exact Amount</option>
+            </select>
+        </div>
+
+        <!-- Dynamic Split Inputs -->
+        <div id="split-inputs-container">
+            {% include 'core/partials/split_inputs.html' with split_type='EQUAL' members=members %}
+        </div>
+        
+        <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+            <button type="button" onclick="this.closest('dialog').remove()" class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white px-4 py-2 font-medium transition-colors">Cancel</button>
+            <button type="submit" id="submit-expense-btn" class="bg-amber-500 hover:bg-amber-400 text-white font-bold px-6 py-2 rounded-lg transition-all shadow-lg shadow-amber-500/20 dark:shadow-amber-900/20">
+                Save Expense
+            </button>
+        </div>
+    </form>
+    <script>
+        (function() {
+            const modal = document.getElementById('add-expense-modal');
+            if (modal) modal.showModal();
+        })();
+    </script>
+</dialog>

@@ -1,0 +1,109 @@
+{% extends base_template %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto p-6 md:p-8">
+    <h1 class="text-3xl font-bold text-white tracking-tight mb-8">Promise Protocol</h1>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- Promises I Made (Debts) -->
+        <div class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
+            <h3 class="text-xl font-bold text-zinc-400 mb-6 flex items-center gap-2">
+                <svg class="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
+                Promises You Made
+            </h3>
+            <div class="space-y-3">
+                {% for p in promises.made %}
+                    <div class="p-4 bg-black rounded-lg border border-zinc-800 hover:border-zinc-700 transition-colors">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <div class="text-white font-bold text-lg">To {{ p.lender.username }}</div>
+                                <div class="text-2xl font-mono text-zinc-300 mt-1">{{ p.amount }}</div>
+                            </div>
+                            {% if p.days_overdue > 0 %}
+                                <div class="text-xs bg-red-900/30 text-red-500 px-2 py-1 rounded border border-red-900/50">Overdue: {{ p.days_overdue|floatformat:1 }}d</div>
+                            {% else %}
+                                <div class="text-xs bg-emerald-900/30 text-emerald-500 px-2 py-1 rounded border border-emerald-900/50">Due: {{ p.original_due_date|date:"M d" }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div id="promise-status-{{ p.id }}" class="mt-4 pt-3 border-t border-zinc-800/50">
+                            {% if p.status == 'DUE' %}
+                                <details class="group relative">
+                                    <summary class="list-none cursor-pointer w-full text-center text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-2 rounded transition-colors">
+                                        Request Extension
+                                    </summary>
+                                    <div class="mt-3 p-4 bg-zinc-900 border border-zinc-700 rounded-lg">
+                                        <form hx-post="{% url 'request_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-status-{{ p.id }}">
+                                            {% csrf_token %}
+                                            <input type="date" name="requested_date" class="w-full bg-black border border-zinc-700 rounded p-2 text-sm text-white mb-2 focus:border-amber-500 outline-none" required>
+                                            <textarea name="reason" rows="2" class="w-full bg-black border border-zinc-700 rounded p-2 text-sm text-white mb-3 focus:border-amber-500 outline-none" placeholder="Reason..." required></textarea>
+                                            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-500 text-black font-bold py-2 rounded text-sm">Submit Request</button>
+                                        </form>
+                                    </div>
+                                </details>
+                            {% else %}
+                                <span class="block text-center text-sm text-yellow-500 font-medium py-2">{{ p.get_status_display }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% empty %}
+                    <p class="text-zinc-600 italic text-center py-8">No active promises made.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Promises Received (Credits) -->
+        <div class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
+            <h3 class="text-xl font-bold text-zinc-400 mb-6 flex items-center gap-2">
+                <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
+                Promises Received
+            </h3>
+            <div class="space-y-3">
+                {% for p in promises.received %}
+                    <div class="p-4 bg-black rounded-lg border border-zinc-800 hover:border-zinc-700 transition-colors">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <div class="text-white font-bold text-lg">From {{ p.borrower.username }}</div>
+                                <div class="text-2xl font-mono text-zinc-300 mt-1">{{ p.amount }}</div>
+                            </div>
+                            <div class="text-right">
+                                {% if p.status == 'EXTENSION_REQUESTED' %}
+                                    <span class="text-xs font-bold text-yellow-500 animate-pulse bg-yellow-900/20 px-2 py-1 rounded">Action Required</span>
+                                {% else %}
+                                    <span class="text-xs text-zinc-500 bg-zinc-900 px-2 py-1 rounded">{{ p.get_status_display }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div id="promise-action-{{ p.id }}" class="mt-2">
+                            {% if p.status == 'EXTENSION_REQUESTED' %}
+                                <div class="bg-zinc-900 p-3 rounded border border-zinc-800 text-sm mt-2">
+                                    <form hx-post="{% url 'accept_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}">
+                                        {% csrf_token %}
+                                        
+                                        <div class="mb-3">
+                                            <label class="block text-zinc-500 text-[10px] uppercase font-bold mb-1">Finalize Date</label>
+                                            <input type="date" name="new_due_date" value="{{ p.requested_due_date|date:'Y-m-d' }}" class="w-full bg-black border border-zinc-700 rounded p-2 text-sm text-white focus:border-emerald-500 outline-none font-mono">
+                                        </div>
+                                        
+                                        <div class="bg-black/50 p-2 rounded text-zinc-400 italic text-xs mb-3 border border-zinc-800">
+                                            "{{ p.extension_reason|default:'No reason provided.' }}"
+                                        </div>
+                                        
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded">Accept</button>
+                                            <button hx-post="{% url 'reject_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}" class="bg-red-900/50 hover:bg-red-900 text-red-300 border border-red-800 text-xs font-bold py-2 rounded">Reject</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% empty %}
+                    <p class="text-zinc-600 italic text-center py-8">No active promises received.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
