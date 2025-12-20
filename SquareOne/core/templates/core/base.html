@@ -14,7 +14,7 @@
         <h1 class="text-2xl font-bold tracking-tighter text-white">SquareOne</h1>
         <div class="text-sm text-zinc-400">
             {% if user.is_authenticated %}
-                <span class="mr-4">{{ user.username }} | Score: {{ user.profile.reliability_rating|floatformat:1 }}</span>
+                <span class="mr-6 font-medium text-zinc-300 tracking-wide text-sm bg-zinc-900 border border-zinc-800 px-3 py-1 rounded-full">{{ user.username }}</span>
                 <form method="post" action="{% url 'logout' %}" class="inline">
                     {% csrf_token %}
                     <button type="submit" class="text-red-400 hover:text-red-300 transition-colors">Logout</button>
