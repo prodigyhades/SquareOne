@@ -47,3 +47,59 @@ def get_active_promises(user: User) -> Dict[str, Any]:
         'made': Promise.objects.filter(borrower=user).exclude(status=Promise.State.SETTLED).order_by('original_due_date'),
         'received': Promise.objects.filter(lender=user).exclude(status=Promise.State.SETTLED).order_by('original_due_date')
     }
+
+def get_heatmap_data(user: User) -> List[Dict[str, Any]]:
+    """
+    Generates data for the Repayment Heatmap.
+    """
+    import calendar
+    from django.utils import timezone
+    from datetime import date
+    from django.db.models import Count
+    
+    today = timezone.now().date()
+    year = today.year
+    month = today.month
+    
+    num_days = calendar.monthrange(year, month)[1]
+    
+    payments = LedgerEntry.objects.filter(
+        credit_user=user,
+        transaction_type='PAYMENT',
+        timestamp__year=year,
+        timestamp__month=month
+    ).values('timestamp__date').annotate(
+        count=Count('id')
+    )
+    
+    payment_map = {p['timestamp__date']: p for p in payments}
+    
+    heatmap = []
+    for day in range(1, num_days + 1):
+        current_date = date(year, month, day)
+        data = payment_map.get(current_date, {'count': 0})
+        count = data['count']
+        
+        # Intensity 0-4
+        if count == 0: intensity = 0
+        elif count == 1: intensity = 1
+        elif count == 2: intensity = 2
+        elif count <= 4: intensity = 3
+        else: intensity = 4
+            
+        heatmap.append({
+            'date': current_date,
+            'count': count,
+            'intensity': intensity,
+            'is_today': (current_date == today)
+        })
+        
+    return heatmap
+
+def get_recent_transactions(user: User, limit: int = 50) -> List[LedgerEntry]:
+    """
+    Returns the latest transactions for the user (Audit Log).
+    """
+    return LedgerEntry.objects.filter(
+        Q(debit_user=user) | Q(credit_user=user)
+    ).order_by('-timestamp')[:limit]

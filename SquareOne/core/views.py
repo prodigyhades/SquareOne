@@ -1,9 +1,9 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from .services import TransactionService
-from .selectors import get_net_balances, get_profile, get_active_promises
+from .selectors import get_net_balances, get_profile, get_active_promises, get_heatmap_data, get_recent_transactions
 from django.contrib.auth.models import User
 from .models import Promise, Group
 from django.db.models import Q
@@ -42,6 +42,11 @@ def dashboard(request):
     # Create dict: {User_obj: amount}
     balances = {user_map[uid]: amt for uid, amt in raw_balances.items() if uid in user_map}
 
+    # Calculate Totals
+    total_receivables = sum(amt for amt in balances.values() if amt > 0)
+    total_payables = sum(amt for amt in balances.values() if amt < 0)
+    net_balance = total_receivables + total_payables
+
     profile = get_profile(user)
     # Full promises for dashboard content (if we keep them? Plan says remove widget, but maybe keep data for now?)
     # actually Plan says "Remove Promise Protocol section" from dashboard.
@@ -51,6 +56,12 @@ def dashboard(request):
         'profile': profile,
         'balances': balances,
         # 'promises': promises, # Removed from dashboard main view
+        'heatmap': get_heatmap_data(user),
+        'transactions': get_recent_transactions(user),
+        'total_receivables': total_receivables,
+        'total_payables': total_payables,
+        'net_balance': net_balance,
+        'base_template': 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
     }
     context.update(get_sidebar_context(user))
     
@@ -166,7 +177,7 @@ def settle_debt(request):
             transaction_type='PAYMENT'
         )
         
-        return HttpResponse("Debt Settled")
+        return redirect('dashboard')
 
     except Exception as e:
         return HttpResponseBadRequest(str(e))

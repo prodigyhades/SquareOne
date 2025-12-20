@@ -1,12 +1,12 @@
 
 
 {% if split_type == 'EQUAL' %}
-    <div class="p-4 bg-zinc-900 rounded border border-zinc-700">
-        <p class="text-zinc-400 text-sm mb-2">Split equally among {{ members|length }} members.</p>
+    <div class="p-4 bg-zinc-50 dark:bg-zinc-900 rounded border border-zinc-300 dark:border-zinc-700 transition-colors">
+        <p class="text-zinc-500 dark:text-zinc-400 text-sm mb-2">Split equally among {{ members|length }} members.</p>
         <ul class="space-y-1">
             {% for m in members %}
             <li class="flex justify-between text-sm">
-                <span class="text-zinc-300">{{ m.username }}</span>
+                <span class="text-zinc-700 dark:text-zinc-300">{{ m.username }}</span>
                 <span class="text-zinc-500 font-mono">1 share</span>
             </li>
             {% endfor %}
@@ -17,9 +17,9 @@
         <p class="text-xs text-zinc-500 font-bold uppercase">Enter percentages (Total: 100%)</p>
         {% for m in members %}
         <div class="flex items-center gap-3">
-            <label class="w-1/3 text-sm text-zinc-300 truncate">{{ m.username }}</label>
+            <label class="w-1/3 text-sm text-zinc-700 dark:text-zinc-300 truncate">{{ m.username }}</label>
             <div class="relative flex-1">
-                <input type="number" name="split_value_{{ m.id }}" value="0" min="0" max="100" class="w-full bg-black border border-zinc-700 rounded p-2 text-white outline-none focus:border-amber-500 text-right pr-8" placeholder="0">
+                <input type="number" name="split_value_{{ m.id }}" value="0" min="0" max="100" class="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 rounded p-2 text-zinc-900 dark:text-white outline-none focus:border-amber-500 text-right pr-8 transition-colors" placeholder="0">
                 <span class="absolute right-3 top-2 text-zinc-500">%</span>
             </div>
         </div>
@@ -30,9 +30,9 @@
         <p class="text-xs text-zinc-500 font-bold uppercase">Enter exact amounts</p>
         {% for m in members %}
         <div class="flex items-center gap-3">
-            <label class="w-1/3 text-sm text-zinc-300 truncate">{{ m.username }}</label>
+            <label class="w-1/3 text-sm text-zinc-700 dark:text-zinc-300 truncate">{{ m.username }}</label>
             <div class="relative flex-1">
-                <input type="number" name="split_value_{{ m.id }}" value="0.00" min="0" step="0.01" class="w-full bg-black border border-zinc-700 rounded p-2 text-white outline-none focus:border-amber-500 text-right" placeholder="0.00">
+                <input type="number" name="split_value_{{ m.id }}" value="0.00" min="0" step="0.01" class="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 rounded p-2 text-zinc-900 dark:text-white outline-none focus:border-amber-500 text-right transition-colors" placeholder="0.00">
             </div>
         </div>
         {% endfor %}

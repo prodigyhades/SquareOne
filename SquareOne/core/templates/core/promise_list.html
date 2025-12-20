@@ -78,19 +78,22 @@
                         <div id="promise-action-{{ p.id }}" class="mt-2">
                             {% if p.status == 'EXTENSION_REQUESTED' %}
                                 <div class="bg-zinc-900 p-3 rounded border border-zinc-800 text-sm mt-2">
-                                    <div class="flex justify-between items-center mb-2">
-                                        <span class="text-zinc-400 text-xs uppercase font-bold">Proposed Date</span>
-                                        <span class="text-white font-mono">{{ p.requested_due_date|date:"M d, Y" }}</span>
-                                    </div>
-                                    <div class="bg-black/50 p-2 rounded text-zinc-400 italic text-xs mb-3 border border-zinc-800">
-                                        "{{ p.extension_reason|default:'No reason provided.' }}"
-                                    </div>
-                                    
-                                    <form hx-post="{% url 'accept_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}" class="grid grid-cols-2 gap-2">
+                                    <form hx-post="{% url 'accept_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}">
                                         {% csrf_token %}
-                                        <input type="hidden" name="new_due_date" value="{{ p.requested_due_date|date:'Y-m-d' }}">
-                                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded">Accept</button>
-                                        <button hx-post="{% url 'reject_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}" class="bg-red-900/50 hover:bg-red-900 text-red-300 border border-red-800 text-xs font-bold py-2 rounded">Reject</button>
+                                        
+                                        <div class="mb-3">
+                                            <label class="block text-zinc-500 text-[10px] uppercase font-bold mb-1">Finalize Date</label>
+                                            <input type="date" name="new_due_date" value="{{ p.requested_due_date|date:'Y-m-d' }}" class="w-full bg-black border border-zinc-700 rounded p-2 text-sm text-white focus:border-emerald-500 outline-none font-mono">
+                                        </div>
+                                        
+                                        <div class="bg-black/50 p-2 rounded text-zinc-400 italic text-xs mb-3 border border-zinc-800">
+                                            "{{ p.extension_reason|default:'No reason provided.' }}"
+                                        </div>
+                                        
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded">Accept</button>
+                                            <button hx-post="{% url 'reject_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}" class="bg-red-900/50 hover:bg-red-900 text-red-300 border border-red-800 text-xs font-bold py-2 rounded">Reject</button>
+                                        </div>
                                     </form>
                                 </div>
                             {% endif %}

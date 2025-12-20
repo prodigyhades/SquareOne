@@ -16,28 +16,29 @@ class Profile(models.Model):
     @property
     def vwat(self):
         """
-        Volume-Weighted Average Settlement Time (VWAT)
-        Formula: Sum(Amount * Days_Taken) / Total_Volume_Settled
+        Volume-Weighted Average Settlement Time (VWAT) - User Definition
+        Formula: Average( (Settled_Date - Due_Date) / Amount )
+        Interpretation: Days late per unit of currency.
         """
         settled_promises = self.user.promises_made.filter(status='SETTLED', settled_at__isnull=False)
         
-        total_volume = 0.0
-        weighted_sum = 0.0
+        count = settled_promises.count()
+        if count == 0:
+            return 0.0
+        
+        total_score = 0.0
         
         for p in settled_promises:
-            # Days Taken = (Settled At - Created At)
-            # Ensure we don't have negative days (though unlikely with timestamps)
-            diff = p.settled_at - p.created_at
-            days_taken = max(0.0, diff.total_seconds() / 86400)
+            # Days Difference: (Settled At - Original Due Date)
+            # Positive = Late, Negative = Early
+            delta = p.settled_at - p.original_due_date
+            days_diff = delta.total_seconds() / 86400.0
             
             amount = float(p.amount)
-            weighted_sum += amount * days_taken
-            total_volume += amount
+            if amount > 0:
+                total_score += (days_diff / amount)
             
-        if total_volume == 0:
-            return 0.0
-            
-        return weighted_sum / total_volume
+        return total_score / count
 
 class Group(models.Model):
     name = models.CharField(max_length=100)

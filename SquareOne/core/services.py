@@ -305,14 +305,32 @@ class ExtensionService:
     def process_acceptance(promise: 'Promise', new_due_date):
         """
         Lender accepts the extension (possibly with a modified date).
-        Reward: Increases Relationship Synergy.
+        Updates scoring:
+        - Borrower Reliability: Decreases (failure to meet original).
+        - Lender Empathy: Increases (flexibility).
+        - Synergy: Increases.
         """
-        # Update Promise
+        # 1. Update Promise
         promise.original_due_date = new_due_date
-        promise.status = 'AGREED'
+        # Reset to DUE so it continues being tracked as an active promise
+        promise.status = 'DUE'
         promise.save()
         
-        # Improve Synergy
+        # 2. Score Updates
+        borrower_profile = promise.borrower.profile
+        lender_profile = promise.lender.profile
+        
+        # Borrower Penalty: Reliability hit for needing extension
+        # Decrease by 10 points (floor at 0)
+        borrower_profile.reliability_rating = max(0.0, borrower_profile.reliability_rating - 10.0)
+        borrower_profile.save()
+        
+        # Lender Reward: Empathy boost for granting extension
+        # Increase by 5 points (cap at 100)
+        lender_profile.empathy_index = min(100.0, lender_profile.empathy_index + 5.0)
+        lender_profile.save()
+        
+        # 3. Improve Synergy
         # Ensure consistent ordering
         u1, u2 = (promise.borrower, promise.lender) if promise.borrower.id < promise.lender.id else (promise.lender, promise.borrower)
         
