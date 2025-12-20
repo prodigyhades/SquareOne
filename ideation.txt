@@ -5,6 +5,10 @@ MAINTAIN A JOURNAL
 - behaviour analysis
 - owes/owned/net worth graph
 - Having a custom currency (Berries)
+- Zero sum concept
+- CREATE USER
+
+-- graphs in groups to minimize the transactions
 
 -- ERROR HANDLING
 -- PENDING TAB
@@ -12,3 +16,25 @@ MAINTAIN A JOURNAL
 
 VOCAB: 
 1. Self-inflating rating: collusion, sybil attack
+
+
+ADD:
+
+- Create a directory called "documentation" to keep necessary documents, include the following:
+1. a file explaining the entire beginning-to-end story of building the application (from the perspective of the developer). Include ideation, issues faced, Situation, Task, Action, Result, etc.
+
+2. A file more technical storyline: Showing Stages of Software Development Life Cycle, Product Design Life Cycle, Good quality control concepts we used (like GRASP), etc.
+
+3. 
+
+- tabulate all the requirements mentioned in the attachment, columns: requirement, how we implemented it.
+
+- tabulate all basic features: columns: feature, how we implemented it.
+
+- tabulate all additional features: columns: feature, it's significance, how we implemented it.
+
+- Thorough explanation (reasoning) and derivation of all mathematical algorithms and formulas used.
+
+- The company I built this project for is also hiring for the roles of "Data Analyst" and AI/ML Engineers. So to show my preparedness to work in a team - make sure integrating the work of the data analysts and the ai/ml engineers is hassel-free (most likely plug-n-play type). This will show the modularity of my code.
+
+- 

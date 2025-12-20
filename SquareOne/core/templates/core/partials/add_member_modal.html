@@ -1,0 +1,19 @@
+<dialog id="add-member-modal" class="bg-zinc-900 text-white border border-zinc-700 rounded-xl p-6 backdrop:bg-black/80">
+    <h3 class="text-lg font-bold mb-4">Add Member to Group</h3>
+    <form hx-post="{% url 'add_group_member' group.id %}" 
+          hx-target="this" 
+          hx-swap="none"
+          hx-on::after-request="if(event.detail.successful) { window.location.reload(); } else { alert(event.detail.xhr.responseText); }">
+        {% csrf_token %}
+        <p class="text-sm text-zinc-400 mb-2">Enter the exact username of the user to add.</p>
+        <input type="text" name="username" placeholder="Username (e.g. alice)" class="w-full bg-black border border-zinc-700 rounded p-2 mb-4 text-white focus:border-amber-500 outline-none" required>
+        
+        <div class="flex justify-end gap-2">
+            <button type="button" onclick="this.closest('dialog').close()" class="text-zinc-400 hover:text-white px-4 py-2">Cancel</button>
+            <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-black font-bold px-4 py-2 rounded">Add</button>
+        </div>
+    </form>
+    <script>
+        document.getElementById('add-member-modal').showModal();
+    </script>
+</dialog>

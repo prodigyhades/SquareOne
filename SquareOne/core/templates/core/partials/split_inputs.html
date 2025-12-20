@@ -1,113 +1,40 @@
-<div class="space-y-4 animate-fade-in">
-    {% if split_type == 'EQUAL' %}
-        <div class="p-4 bg-zinc-900 rounded border border-zinc-800 text-center">
-            <p class="text-zinc-400">Splitting equally between <span class="text-white font-bold">{{ members.count }}</span> members.</p>
-        </div>
-        <!-- Hidden inputs or handled in backend -->
-        
-    {% elif split_type == 'PERCENT' %}
-        <div class="bg-zinc-900 p-4 rounded border border-zinc-800">
-             <div class="flex justify-between items-center mb-4">
-                 <h4 class="text-sm font-bold text-zinc-400">Allocations</h4>
-                 <div id="total-badge" class="text-xs font-bold px-2 py-1 rounded bg-red-900 text-red-200 transaction-all duration-300">
-                     Total: <span id="total-percent">0</span>%
-                 </div>
-             </div>
-             
-             <div class="space-y-2">
-                 {% for member in members %}
-                 <div class="flex items-center gap-2">
-                     <span class="text-sm w-24 truncate text-zinc-300">{{ member.username }}</span>
-                     <div class="relative flex-1">
-                         <input type="number" name="split_val_{{ member.id }}" 
-                                class="percent-input w-full bg-black border border-zinc-700 rounded p-2 text-white focus:border-amber-500 outline-none text-right pr-6"
-                                placeholder="0" min="0" max="100" step="0.1" oninput="calculateTotal()">
-                         <span class="absolute right-2 top-2 text-zinc-500">%</span>
-                     </div>
-                 </div>
-                 {% endfor %}
-             </div>
-             
-             <div class="mt-4 text-right">
-                 <button type="button" onclick="assignRemainder({{ user.id }})" class="text-xs text-amber-500 hover:text-amber-400 underline decoration-dashed">
-                     Assign remainder to me
-                 </button>
-             </div>
-        </div>
-        
-    {% elif split_type == 'EXACT' %}
-        <div class="bg-zinc-900 p-4 rounded border border-zinc-800">
-             <div class="flex justify-between items-center mb-4">
-                 <h4 class="text-sm font-bold text-zinc-400">Exact Amounts</h4>
-                 <div id="amount-badge" class="text-xs font-bold px-2 py-1 rounded bg-zinc-800 text-zinc-400">
-                    Sum: <span id="total-sum">0.00</span>
-                 </div>
-             </div>
-             
-             <div class="space-y-2">
-                {% for member in members %}
-                <div class="flex items-center gap-2">
-                    <span class="text-sm w-24 truncate text-zinc-300">{{ member.username }}</span>
-                    <input type="number" name="split_val_{{ member.id }}" 
-                           class="amount-input w-full bg-black border border-zinc-700 rounded p-2 text-white focus:border-amber-500 outline-none text-right"
-                           placeholder="0.00" min="0" step="0.01" oninput="calculateSum()">
-                </div>
-                {% endfor %}
+
+
+{% if split_type == 'EQUAL' %}
+    <div class="p-4 bg-zinc-900 rounded border border-zinc-700">
+        <p class="text-zinc-400 text-sm mb-2">Split equally among {{ members|length }} members.</p>
+        <ul class="space-y-1">
+            {% for m in members %}
+            <li class="flex justify-between text-sm">
+                <span class="text-zinc-300">{{ m.username }}</span>
+                <span class="text-zinc-500 font-mono">1 share</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% elif split_type == 'PERCENT' %}
+    <div class="space-y-3">
+        <p class="text-xs text-zinc-500 font-bold uppercase">Enter percentages (Total: 100%)</p>
+        {% for m in members %}
+        <div class="flex items-center gap-3">
+            <label class="w-1/3 text-sm text-zinc-300 truncate">{{ m.username }}</label>
+            <div class="relative flex-1">
+                <input type="number" name="split_value_{{ m.id }}" value="0" min="0" max="100" class="w-full bg-black border border-zinc-700 rounded p-2 text-white outline-none focus:border-amber-500 text-right pr-8" placeholder="0">
+                <span class="absolute right-3 top-2 text-zinc-500">%</span>
             </div>
         </div>
-    {% endif %}
-</div>
-
-<script>
-function calculateTotal() {
-    let total = 0;
-    document.querySelectorAll('.percent-input').forEach(inp => {
-        total += parseFloat(inp.value) || 0;
-    });
-    
-    const badge = document.getElementById('total-badge');
-    const span = document.getElementById('total-percent');
-    const submitBtn = document.getElementById('submit-expense-btn');
-    
-    span.innerText = total.toFixed(1);
-    
-    if (Math.abs(total - 100) < 0.1) {
-        badge.className = "text-xs font-bold px-2 py-1 rounded bg-green-900 text-green-200 transistion-all duration-300";
-        submitBtn.disabled = false;
-        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-    } else {
-        badge.className = "text-xs font-bold px-2 py-1 rounded bg-red-900 text-red-200 transistion-all duration-300";
-        submitBtn.disabled = true;
-        submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-    }
-}
-
-function assignRemainder(myId) {
-    let total = 0;
-    let myInput = null;
-    
-    document.querySelectorAll('.percent-input').forEach(inp => {
-        if (inp.name === `split_val_${myId}`) {
-            myInput = inp;
-        } else {
-            total += parseFloat(inp.value) || 0;
-        }
-    });
-    
-    if (myInput) {
-        let remainder = 100 - total;
-        if (remainder >= 0) {
-            myInput.value = remainder.toFixed(1);
-            calculateTotal();
-        }
-    }
-}
-
-function calculateSum() {
-    let total = 0;
-    document.querySelectorAll('.amount-input').forEach(inp => {
-        total += parseFloat(inp.value) || 0;
-    });
-    document.getElementById('total-sum').innerText = total.toFixed(2);
-}
-</script>
+        {% endfor %}
+    </div>
+{% elif split_type == 'EXACT' %}
+    <div class="space-y-3">
+        <p class="text-xs text-zinc-500 font-bold uppercase">Enter exact amounts</p>
+        {% for m in members %}
+        <div class="flex items-center gap-3">
+            <label class="w-1/3 text-sm text-zinc-300 truncate">{{ m.username }}</label>
+            <div class="relative flex-1">
+                <input type="number" name="split_value_{{ m.id }}" value="0.00" min="0" step="0.01" class="w-full bg-black border border-zinc-700 rounded p-2 text-white outline-none focus:border-amber-500 text-right" placeholder="0.00">
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% endif %}

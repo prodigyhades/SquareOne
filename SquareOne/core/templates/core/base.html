@@ -11,7 +11,14 @@
 </head>
 <body class="bg-zinc-950 text-zinc-100 font-sans antialiased text-lg leading-relaxed selection:bg-emerald-500 selection:text-white">
     <nav class="p-4 border-b border-zinc-900/50 flex justify-between items-center backdrop-blur-md sticky top-0 z-50">
-        <h1 class="text-2xl font-bold tracking-tighter text-white">SquareOne</h1>
+        <div class="flex items-center gap-4">
+            <button onclick="document.getElementById('sidebar').classList.toggle('hidden');" class="md:hidden text-zinc-400 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                </svg>
+            </button>
+            <a href="{% url 'dashboard' %}" class="text-2xl font-bold tracking-tighter text-white hover:text-amber-500 transition-colors">SquareOne</a>
+        </div>
         <div class="text-sm text-zinc-400">
             {% if user.is_authenticated %}
                 <span class="mr-6 font-medium text-zinc-300 tracking-wide text-sm bg-zinc-900 border border-zinc-800 px-3 py-1 rounded-full">{{ user.username }}</span>
@@ -27,40 +34,126 @@
 
     <div class="flex h-screen overflow-hidden">
         {% if user.is_authenticated %}
-        <!-- Sidebar -->
-        <aside class="w-64 bg-zinc-900 border-r border-zinc-800 flex flex-col hidden md:flex">
-            <div class="p-6 border-b border-zinc-800">
-                <h2 class="text-xs uppercase tracking-widest text-zinc-500 font-bold mb-4">My Groups</h2>
-                <div id="group-list" class="space-y-1">
-                    {% for g in groups %}
-                        {% include 'core/partials/sidebar_group_item.html' with group=g %}
-                    {% endfor %}
-                </div>
-                
-                <!-- Create Group Trigger -->
-                <button onclick="document.getElementById('create-group-modal').showModal()" class="mt-4 w-full flex items-center justify-center gap-2 text-sm text-zinc-400 hover:text-white border border-dashed border-zinc-700 hover:border-zinc-500 p-2 rounded transition-all">
-                    <span>+ New Group</span>
+        <!-- Sidebar (Desktop: Collapsible, Mobile: Absolute) -->
+        <aside id="sidebar" class="hidden md:flex flex-col w-64 bg-black border-r border-zinc-900 transition-all duration-300 relative z-40 group/sidebar">
+            <div class="p-4 flex justify-end items-center">
+                <!-- Collapse Button -->
+                <button onclick="toggleSidebar()" class="text-zinc-500 hover:text-white hidden md:block p-1 rounded hover:bg-zinc-800 transition-colors">
+                    <svg id="collapse-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5" />
+                    </svg>
                 </button>
             </div>
             
-            <div class="mt-auto p-4 border-t border-zinc-800">
-                 <a href="{% url 'dashboard' %}" class="block text-center text-sm text-zinc-500 hover:text-white transition-colors">Back to P2P Dashboard</a>
+            <div class="p-2 pt-0 border-b border-zinc-800/50 overflow-hidden h-full flex flex-col" id="sidebar-content">
+                <!-- Groups Section -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-center px-4 mb-2 group cursor-pointer">
+                        <a href="{% url 'group_list' %}" class="flex items-center gap-2 text-[11px] font-bold text-zinc-500 hover:text-white uppercase tracking-wider transition-colors hover:underline decoration-zinc-700 underline-offset-4">
+                            GROUPS
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3 opacity-0 hover:opacity-100 transition-opacity">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                            </svg>
+                        </a>
+                        <button onclick="document.getElementById('create-group-modal').showModal()" class="text-zinc-500 hover:text-white transition-colors" title="Create Group">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <div id="group-list" class="space-y-0.5">
+                        {% for g in sidebar_groups %}
+                            {% include 'core/partials/sidebar_group_item.html' with group=g %}
+                        {% empty %}
+                            <p class="px-4 text-zinc-700 text-xs py-2 italic">No groups yet.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Promises Section -->
+                <div class="flex-1 overflow-y-auto mt-2 pt-4 border-t border-zinc-900">
+                     <div class="flex justify-between items-center px-4 mb-2">
+                         <a href="{% url 'promise_list' %}" class="flex items-center gap-2 text-[11px] font-bold text-zinc-500 hover:text-white uppercase tracking-wider transition-colors hover:underline decoration-zinc-700 underline-offset-4">
+                            PROMISES
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3 opacity-0 hover:opacity-100 transition-opacity">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                            </svg>
+                         </a>
+                     </div>
+                     
+                    <div class="space-y-0.5">
+                        {% for p in sidebar_promises %}
+                            <a href="{% url 'promise_list' %}" class="flex items-center gap-3 px-2 py-2 mx-2 rounded hover:bg-zinc-800 transition-all group">
+                                <!-- Avatar / Initials -->
+                                <div class="relative w-8 h-8 rounded-[10px] bg-zinc-800 group-hover:bg-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-400 group-hover:text-white transition-all flex-shrink-0">
+                                    {% if p.lender == user %}
+                                        {{ p.borrower.username|slice:":2"|upper }}
+                                    {% else %}
+                                        {{ p.lender.username|slice:":2"|upper }}
+                                    {% endif %}
+                                    
+                                    <!-- Status Dot -->
+                                    {% if p.status == 'EXTENSION_REQUESTED' %}
+                                        <div class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-yellow-500 rounded-full border-2 border-zinc-900 animate-pulse"></div>
+                                    {% elif p.days_overdue > 0 %}
+                                        <div class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-zinc-900"></div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex justify-between items-baseline">
+                                        <span class="text-zinc-400 group-hover:text-zinc-200 text-sm font-medium truncate">
+                                            {% if p.lender == user %}{{ p.borrower.username }}{% else %}{{ p.lender.username }}{% endif %}
+                                        </span>
+                                        <span class="text-zinc-500 font-mono text-xs">{{ p.amount|floatformat:0 }}</span>
+                                    </div>
+                                    <div class="text-[10px] text-zinc-600 truncate">
+                                        {% if p.status == 'EXTENSION_REQUESTED' %}
+                                            Review Request
+                                        {% elif p.days_overdue > 0 %}
+                                            Overdue {{ p.days_overdue|floatformat:0 }}d
+                                        {% else %}
+                                            Due {{ p.original_due_date|date:"M d" }}
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </a>
+                        {% empty %}
+                            <p class="px-4 text-zinc-700 text-xs py-2 italic">No active promises.</p>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
+            
+
         </aside>
+
+        <!-- Collapsed Sidebar Trigger (Visible when collapsed) -->
+        <div id="sidebar-expand-trigger" class="hidden md:flex flex-col items-center py-4 w-12 bg-zinc-900 border-r border-zinc-800 z-30 h-full absolute top-16 left-0 transition-opacity duration-300 opacity-0 pointer-events-none">
+             <button onclick="toggleSidebar()" class="text-zinc-500 hover:text-white p-2">
+                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 4.5l7.5 7.5-7.5 7.5m-6-15l7.5 7.5-7.5 7.5" />
+                 </svg>
+             </button>
+        </div>
         
         <!-- Create Group Modal (Native Dialog) -->
-        <dialog id="create-group-modal" class="bg-zinc-900 text-white border border-zinc-700 rounded-xl p-6 backdrop:bg-black/80">
-            <h3 class="text-lg font-bold mb-4">Create New Group</h3>
+        <dialog id="create-group-modal" class="bg-zinc-900 text-white border border-zinc-700 rounded-2xl p-8 w-full max-w-lg backdrop:bg-black/80 shadow-2xl shadow-black">
+            <h3 class="text-2xl font-bold mb-6 tracking-tight">Create New Group</h3>
             <form hx-post="{% url 'create_group' %}" 
                   hx-target="#group-list" 
                   hx-swap="beforeend" 
                   hx-on::after-request="if(event.detail.successful) { this.closest('dialog').close(); this.reset(); } else { alert('Error creating group'); }">
                 {% csrf_token %}
-                <input type="text" name="name" placeholder="Group Name (e.g. Trip to Vegas)" class="w-full bg-black border border-zinc-700 rounded p-2 mb-4 text-white focus:border-amber-500 outline-none" required>
+                <div class="mb-8">
+                    <label class="block text-xs uppercase tracking-wider text-zinc-500 font-bold mb-2">Group Name</label>
+                    <input type="text" name="name" placeholder="e.g. CredResolve Day Out" class="w-full bg-black border border-zinc-800 rounded-lg p-4 text-lg text-white focus:border-amber-500 outline-none transition-colors" required autofocus>
+                </div>
                 <!-- For MVP, members are added later or we assume current user. Ideally a multi-select here. -->
-                <div class="flex justify-end gap-2">
-                    <button type="button" onclick="this.closest('dialog').close()" class="text-zinc-400 hover:text-white px-4 py-2">Cancel</button>
-                    <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-black font-bold px-4 py-2 rounded">Create</button>
+                <div class="flex justify-end gap-3">
+                    <button type="button" onclick="this.closest('dialog').close()" class="text-zinc-400 hover:text-white px-6 py-3 font-medium transition-colors">Cancel</button>
+                    <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-black font-bold px-8 py-3 rounded-lg shadow-lg shadow-amber-900/20 transition-all hover:scale-105 active:scale-95">Create Group</button>
                 </div>
             </form>
         </dialog>
@@ -79,6 +172,26 @@
         document.body.addEventListener('htmx:configRequest', (event) => {
             event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
         });
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const expandTrigger = document.getElementById('sidebar-expand-trigger');
+            
+            if (sidebar.classList.contains('w-0')) {
+                // Expand
+                sidebar.classList.remove('w-0', 'p-0', 'overflow-hidden');
+                sidebar.classList.add('w-64');
+                // Hide Expand Trigger
+                expandTrigger.classList.add('opacity-0', 'pointer-events-none');
+            } else {
+                // Collapse
+                sidebar.classList.remove('w-64');
+                sidebar.classList.add('w-0', 'p-0', 'overflow-hidden');
+                // Show Expand Trigger
+                expandTrigger.classList.remove('opacity-0', 'pointer-events-none');
+                expandTrigger.classList.add('pointer-events-auto');
+            }
+        }
     </script>
 </body>
 </html>

@@ -6,6 +6,25 @@ from .services import TransactionService
 from .selectors import get_net_balances, get_profile, get_active_promises
 from django.contrib.auth.models import User
 from .models import Promise, Group
+from django.db.models import Q
+
+def get_sidebar_context(user):
+    """
+    Returns context for the sidebar:
+    - Latest 3 Groups
+    - Latest 3 Active Promises
+    """
+    groups = user.expense_groups.all().order_by('-created_at')[:3]
+    
+    # Latest 3 active promises (either role)
+    promises = Promise.objects.filter(
+        (Q(lender=user) | Q(borrower=user)) & ~Q(status=Promise.State.SETTLED)
+    ).order_by('-created_at')[:3]
+    
+    return {
+        'sidebar_groups': groups,
+        'sidebar_promises': promises
+    }
 
 @login_required
 def dashboard(request):
@@ -24,13 +43,17 @@ def dashboard(request):
     balances = {user_map[uid]: amt for uid, amt in raw_balances.items() if uid in user_map}
 
     profile = get_profile(user)
-    promises = get_active_promises(user)
+    # Full promises for dashboard content (if we keep them? Plan says remove widget, but maybe keep data for now?)
+    # actually Plan says "Remove Promise Protocol section" from dashboard.
+    # So we don't need full promises here anymore, `promise_list` view will handle that.
     
     context = {
         'profile': profile,
         'balances': balances,
-        'promises': promises,
+        # 'promises': promises, # Removed from dashboard main view
     }
+    context.update(get_sidebar_context(user))
+    
     return render(request, 'core/dashboard.html', context)
 
 @login_required
@@ -62,7 +85,7 @@ def add_transaction(request):
             members = group.members.all()
             for m in members:
                 # Get value from dynamic input
-                val = request.POST.get(f'split_val_{m.id}')
+                val = request.POST.get(f'split_value_{m.id}')
                 if val:
                     member_data.append({'user': m, 'value': float(val)})
                 elif split_type == 'EQUAL':
@@ -168,6 +191,14 @@ def create_group(request):
             group.members.add(*member_ids)
             
         # Return the new group list item for the sidebar
+        # Should now potentially check if it should replace an item or check redirect?
+        # For simplicity, we might just force a reload or return the item. 
+        # But if the list is capped at 3, appending might break UI if not careful.
+        # User said "It is not dynamic" earlier for split, let's ensure this is robust.
+        # Given the "View All" requirement, creating a group might best redirect to the new group detail 
+        # or the Group List. 
+        # For now, let's let success reload or something.
+        # The existing code appends to #group-list.
         return render(request, 'core/partials/sidebar_group_item.html', {'group': group})
     except Exception as e:
          return HttpResponseBadRequest(str(e))
@@ -179,15 +210,48 @@ def group_detail(request, group_id):
     """
     group = get_object_or_404(Group, pk=group_id, members=request.user)
     expenses = group.expenses.order_by('-created_at')
-    groups = request.user.expense_groups.all()
+    
+    base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
     
     context = {
         'group': group,
         'expenses': expenses,
         'user': request.user,
-        'groups': groups
+        'base_template': base_template
     }
+    context.update(get_sidebar_context(request.user))
+    
     return render(request, 'core/group_detail.html', context)
+
+@login_required
+def group_list(request):
+    """
+    Displays the full list of groups.
+    """
+    groups = request.user.expense_groups.all().order_by('-created_at')
+    base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
+    
+    context = {
+        'groups': groups,
+        'base_template': base_template
+    }
+    context.update(get_sidebar_context(request.user))
+    return render(request, 'core/group_list.html', context)
+
+@login_required
+def promise_list(request):
+    """
+    Displays the full Promise Protocol UI.
+    """
+    promises = get_active_promises(request.user)
+    base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
+    
+    context = {
+        'promises': promises,
+        'base_template': base_template
+    }
+    context.update(get_sidebar_context(request.user))
+    return render(request, 'core/promise_list.html', context)
 
 @login_required
 def group_add_expense(request, group_id):
@@ -200,6 +264,34 @@ def group_add_expense(request, group_id):
         'members': group.members.all()
     }
     return render(request, 'core/partials/add_expense_modal.html', context)
+
+@login_required
+def get_add_member_form(request, group_id):
+    """
+    Renders the Add Member modal.
+    """
+    group = get_object_or_404(Group, pk=group_id, members=request.user)
+    return render(request, 'core/partials/add_member_modal.html', {'group': group})
+
+@login_required
+@require_POST
+def add_group_member(request, group_id):
+    """
+    HTMX: Ads a member to the group by username.
+    """
+    try:
+        group = get_object_or_404(Group, pk=group_id, members=request.user)
+        username = request.POST.get('username')
+        
+        user_to_add = User.objects.get(username=username)
+        group.members.add(user_to_add)
+        
+        return HttpResponse("Member Added")
+        
+    except User.DoesNotExist:
+        return HttpResponseBadRequest("User not found")
+    except Exception as e:
+        return HttpResponseBadRequest(str(e))
 
 @login_required
 def get_split_form(request):
@@ -288,3 +380,21 @@ def reject_extension(request, promise_id):
         ExtensionService.process_rejection(promise)
         return HttpResponse('<span class="text-red-500 font-bold">Rejected</span>')
     return HttpResponseBadRequest("Invalid state")
+
+@login_required
+@require_POST
+def delete_group(request, group_id):
+    """
+    HTMX: Deletes a group.
+    """
+    group = get_object_or_404(Group, pk=group_id)
+    # Authorization check
+    if request.user not in group.members.all():
+         return HttpResponseBadRequest("Not authorized")
+         
+    group.delete()
+    
+    # Redirect to group list
+    response = HttpResponse("")
+    response['HX-Redirect'] = '/groups/' 
+    return response
