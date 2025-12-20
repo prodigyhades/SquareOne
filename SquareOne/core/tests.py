@@ -94,3 +94,87 @@ class GraphServiceTest(TestCase):
         
         total_cleared = sum(t[2] for t in txs)
         self.assertEqual(total_cleared, 100.0)
+
+class VWATCalculationTest(TestCase):
+    def test_vwat_calculation(self):
+        """
+        Verify VWAT = Sum(Amount * Days) / Sum(Amount)
+        """
+        from django.contrib.auth.models import User
+        from django.utils import timezone
+        import datetime
+        from .services import TransactionService
+        from .models import Promise
+        
+        # Setup Users
+        user_a = User.objects.create_user(username='alice')
+        user_b = User.objects.create_user(username='bob')
+        
+        # 1. Create Transaction (Expense) A owes B 100
+        # This creates a Promise
+        TransactionService.create_transaction(
+            debit_user=user_a,
+            credit_user=user_b,
+            amount=100.0,
+            transaction_type='EXPENSE'
+        )
+        
+        promise1 = Promise.objects.get(borrower=user_a)
+        
+        # Simulate Time Passing: Created 5 days ago
+        now = timezone.now()
+        created_at_1 = now - datetime.timedelta(days=5)
+        promise1.created_at = created_at_1
+        promise1.save()
+        
+        # 2. Settle Debt -> Calls TransactionService with PAYMENT
+        # Alice Pays Bob 100
+        # TransactionService should mark promise as SETTLED and set settled_at to now
+        TransactionService.create_transaction(
+            debit_user=user_b, # Payee (Bob)
+            credit_user=user_a, # Payer (Alice)
+            amount=100.0,
+            transaction_type='PAYMENT'
+        )
+        
+        promise1.refresh_from_db()
+        self.assertEqual(promise1.status, 'SETTLED')
+        self.assertIsNotNone(promise1.settled_at)
+        
+        # Check VWAT so far
+        # Amount=100, Days=5. Weighted=500. TotalVol=100. VWAT=5.0
+        # Note: Precision might vary slightly due to seconds, so assertAlmostEqual
+        self.assertAlmostEqual(user_a.profile.vwat, 5.0, delta=0.1)
+        
+        # 3. Create Second Transaction: A owes B 200
+        TransactionService.create_transaction(
+            debit_user=user_a,
+            credit_user=user_b,
+            amount=200.0,
+            transaction_type='EXPENSE'
+        )
+        
+        # Get the new promise (latest)
+        promise2 = Promise.objects.filter(borrower=user_a).order_by('-created_at').first()
+        
+        # Simulate Time Passing: Created 2 days ago
+        created_at_2 = now - datetime.timedelta(days=2)
+        promise2.created_at = created_at_2
+        promise2.save()
+        
+        # Settle
+        TransactionService.create_transaction(
+            debit_user=user_b,
+            credit_user=user_a,
+            amount=200.0,
+            transaction_type='PAYMENT'
+        )
+        
+        # Check VWAT
+        # P1: 100 * 5 = 500
+        # P2: 200 * 2 = 400
+        # Total Weighted = 900
+        # Total Volume = 300
+        # VWAT = 900 / 300 = 3.0
+        
+        self.assertAlmostEqual(user_a.profile.vwat, 3.0, delta=0.1)

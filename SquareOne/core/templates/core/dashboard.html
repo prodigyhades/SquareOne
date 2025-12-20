@@ -43,6 +43,21 @@
                 <p class="text-xl md:text-2xl font-mono mt-1 blur-sm group-hover:blur-0 transition-all duration-300">{{ profile.empathy_index|floatformat:0 }}</p>
             </div>
         </div>
+        
+        <!-- Financial Analytics (VWAT) -->
+        <div class="mt-6 text-center">
+            <h3 class="text-[10px] md:text-xs font-bold uppercase tracking-widest text-zinc-600 mb-1">Financial Analytics</h3>
+            <div class="inline-flex items-center gap-2 bg-zinc-900/50 px-4 py-2 rounded-full border border-zinc-800/50">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span class="text-zinc-300 text-sm font-mono">
+                    {% if profile.vwat > 0 %}
+                        Avg Settlement: <span class="text-white font-bold">{{ profile.vwat|floatformat:1 }} days</span>
+                    {% else %}
+                        <span class="text-zinc-500 italic">No settlement data yet</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
     </div>
 
     <!-- Quick Action: Add Expense (Constrained Width & Balanced Inputs) -->

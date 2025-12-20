@@ -13,6 +13,32 @@ class Profile(models.Model):
     def __str__(self):
         return f"{self.user.username} (R:{self.reliability_rating})"
 
+    @property
+    def vwat(self):
+        """
+        Volume-Weighted Average Settlement Time (VWAT)
+        Formula: Sum(Amount * Days_Taken) / Total_Volume_Settled
+        """
+        settled_promises = self.user.promises_made.filter(status='SETTLED', settled_at__isnull=False)
+        
+        total_volume = 0.0
+        weighted_sum = 0.0
+        
+        for p in settled_promises:
+            # Days Taken = (Settled At - Created At)
+            # Ensure we don't have negative days (though unlikely with timestamps)
+            diff = p.settled_at - p.created_at
+            days_taken = max(0.0, diff.total_seconds() / 86400)
+            
+            amount = float(p.amount)
+            weighted_sum += amount * days_taken
+            total_volume += amount
+            
+        if total_volume == 0:
+            return 0.0
+            
+        return weighted_sum / total_volume
+
 class Relationship(models.Model):
     user_a = models.ForeignKey(User, related_name="relationships_as_a", on_delete=models.CASCADE)
     user_b = models.ForeignKey(User, related_name="relationships_as_b", on_delete=models.CASCADE)
@@ -73,6 +99,11 @@ class Promise(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.borrower} promised {self.lender} {self.amount} ({self.status})"
+
+    settled_at = models.DateTimeField(null=True, blank=True, help_text="Timestamp when state moved to SETTLED")
+
     def save(self, *args, **kwargs):
         # Logic: Transitioning to AGREED freezes the "Days Overdue" counter
         if self.status == self.State.AGREED and not self.frozen_at:
@@ -90,6 +121,3 @@ class Promise(models.Model):
              delta = end_time - self.original_due_date
              return max(0.0, delta.days + (delta.seconds / 86400))
         return 0.0
-
-    def __str__(self):
-        return f"{self.borrower} promised {self.lender} {self.amount} ({self.status})"

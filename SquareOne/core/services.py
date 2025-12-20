@@ -159,6 +159,7 @@ class TransactionService:
                 # Full settlement of this promise
                 if remaining_payment >= promise.amount:
                     promise.status = Promise.State.SETTLED
+                    promise.settled_at = timezone.now()
                     promise.save()
                     remaining_payment -= float(promise.amount)
                 else:
