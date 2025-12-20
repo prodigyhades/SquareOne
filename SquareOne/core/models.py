@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
-import math
+
 
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
@@ -68,7 +68,7 @@ class Expense(models.Model):
 class Relationship(models.Model):
     user_a = models.ForeignKey(User, related_name="relationships_as_a", on_delete=models.CASCADE)
     user_b = models.ForeignKey(User, related_name="relationships_as_b", on_delete=models.CASCADE)
-    synergy_score = models.FloatField(default=0.0, validators=[MinValueValidator(0), MaxValueValidator(100)])
+    synergy_score = models.FloatField(default=50.0, validators=[MinValueValidator(0), MaxValueValidator(100)])
     forgiveness_count = models.IntegerField(default=0, help_text="Used for Sybil Damper formula")
 
     class Meta:
@@ -95,10 +95,6 @@ class LedgerEntry(models.Model):
     
     def __str__(self):
         return f"{self.debit_user} -> {self.credit_user}: {self.amount} ({self.transaction_type})"
-    
-        if self.pk:
-            raise ValueError("LedgerEntry is immutable.")
-        super().save(*args, **kwargs)
 
 
 class Promise(models.Model):

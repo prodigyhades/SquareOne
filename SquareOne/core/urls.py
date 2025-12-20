@@ -17,6 +17,10 @@ urlpatterns = [
     path('reject-extension/<int:promise_id>/', views.reject_extension, name='reject_extension'),
     
     # Lists
+
     path('groups/', views.group_list, name='group_list'),
     path('promises/', views.promise_list, name='promise_list'),
+    path('synergies/', views.synergy_list, name='synergy_list'),
+    
+    path('signup/', views.signup, name='signup'),
 ]

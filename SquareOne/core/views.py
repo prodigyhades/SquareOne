@@ -3,7 +3,7 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from .services import TransactionService
-from .selectors import get_net_balances, get_profile, get_active_promises, get_heatmap_data, get_recent_transactions
+from .selectors import get_net_balances, get_profile, get_active_promises, get_heatmap_data, get_recent_transactions, get_user_network_stats
 from django.contrib.auth.models import User
 from .models import Promise, Group
 from django.db.models import Q
@@ -13,6 +13,7 @@ def get_sidebar_context(user):
     Returns context for the sidebar:
     - Latest 3 Groups
     - Latest 3 Active Promises
+    - Top 3 Synergies
     """
     groups = user.expense_groups.all().order_by('-created_at')[:3]
     
@@ -21,9 +22,13 @@ def get_sidebar_context(user):
         (Q(lender=user) | Q(borrower=user)) & ~Q(status=Promise.State.SETTLED)
     ).order_by('-created_at')[:3]
     
+    # Top 3 Synergies
+    synergies = get_user_network_stats(user)[:3]
+    
     return {
         'sidebar_groups': groups,
-        'sidebar_promises': promises
+        'sidebar_promises': promises,
+        'sidebar_synergies': synergies
     }
 
 @login_required
@@ -48,14 +53,13 @@ def dashboard(request):
     net_balance = total_receivables + total_payables
 
     profile = get_profile(user)
-    # Full promises for dashboard content (if we keep them? Plan says remove widget, but maybe keep data for now?)
-    # actually Plan says "Remove Promise Protocol section" from dashboard.
-    # So we don't need full promises here anymore, `promise_list` view will handle that.
+    profile = get_profile(user)
+
     
     context = {
         'profile': profile,
         'balances': balances,
-        # 'promises': promises, # Removed from dashboard main view
+
         'heatmap': get_heatmap_data(user),
         'transactions': get_recent_transactions(user),
         'total_receivables': total_receivables,
@@ -202,14 +206,7 @@ def create_group(request):
             group.members.add(*member_ids)
             
         # Return the new group list item for the sidebar
-        # Should now potentially check if it should replace an item or check redirect?
-        # For simplicity, we might just force a reload or return the item. 
-        # But if the list is capped at 3, appending might break UI if not careful.
-        # User said "It is not dynamic" earlier for split, let's ensure this is robust.
-        # Given the "View All" requirement, creating a group might best redirect to the new group detail 
-        # or the Group List. 
-        # For now, let's let success reload or something.
-        # The existing code appends to #group-list.
+
         return render(request, 'core/partials/sidebar_group_item.html', {'group': group})
     except Exception as e:
          return HttpResponseBadRequest(str(e))
@@ -262,7 +259,23 @@ def promise_list(request):
         'base_template': base_template
     }
     context.update(get_sidebar_context(request.user))
+    context.update(get_sidebar_context(request.user))
     return render(request, 'core/promise_list.html', context)
+
+@login_required
+def synergy_list(request):
+    """
+    Displays the full Synergy/Network List.
+    """
+    stats = get_user_network_stats(request.user)
+    base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
+    
+    context = {
+        'synergy_stats': stats,
+        'base_template': base_template
+    }
+    context.update(get_sidebar_context(request.user))
+    return render(request, 'core/synergy_list.html', context)
 
 @login_required
 def group_add_expense(request, group_id):
@@ -409,3 +422,20 @@ def delete_group(request, group_id):
     response = HttpResponse("")
     response['HX-Redirect'] = '/groups/' 
     return response
+
+def signup(request):
+    """
+    Handles user signup.
+    """
+    if request.method == 'POST':
+        from .forms import SignUpForm
+        from django.contrib.auth import login
+        form = SignUpForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('dashboard')
+    else:
+        from .forms import SignUpForm
+        form = SignUpForm()
+    return render(request, 'registration/signup.html', {'form': form})

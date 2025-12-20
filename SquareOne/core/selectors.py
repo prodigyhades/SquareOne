@@ -1,5 +1,5 @@
 from .models import Profile, Relationship, LedgerEntry
-from django.db.models import Sum, Q, F
+from django.db.models import Sum, Q
 from django.contrib.auth.models import User
 from typing import List, Dict, Any
 
@@ -103,3 +103,51 @@ def get_recent_transactions(user: User, limit: int = 50) -> List[LedgerEntry]:
     return LedgerEntry.objects.filter(
         Q(debit_user=user) | Q(credit_user=user)
     ).order_by('-timestamp')[:limit]
+
+def get_user_network_stats(user: User) -> List[Dict[str, Any]]:
+    """
+    Returns network stats for the user (Synergy, Balances).
+    Sorted by Synergy Score (Desc).
+    """
+    # 1. Get Balances
+    balances = get_net_balances(user) # Returns {user_id: amount}
+    
+    # 2. Get Relationships
+    rels = Relationship.objects.filter(Q(user_a=user) | Q(user_b=user))
+    rel_map = {}
+    for r in rels:
+        other = r.user_b if r.user_a == user else r.user_a
+        # Use ID for mapping since generic user object might not hash same
+        rel_map[other.id] = r
+        
+    # 3. Merge
+    all_user_ids = set(balances.keys()) | set(rel_map.keys())
+    
+    if not all_user_ids:
+        return []
+        
+    users = User.objects.filter(id__in=all_user_ids)
+    
+    stats = []
+    for u in users:
+        net = balances.get(u.id, 0.0)
+        rel = rel_map.get(u.id)
+        # Default to 50.0 (Neutral) if no relationship object exists
+        synergy = rel.synergy_score if rel else 50.0
+        
+        status = "Neutral"
+        if synergy >= 80: status = "Trustworthy"
+        elif synergy < 40: status = "Risk"
+        # else range 40-79 is Neutral (default)
+        
+        stats.append({
+            'user': u,
+            'net_balance': net,
+            'synergy_score': synergy,
+            'synergy_percent': f"{synergy}%",
+            'status': status
+        })
+        
+    # Sort by Synergy Descending
+    stats.sort(key=lambda x: x['synergy_score'], reverse=True)
+    return stats

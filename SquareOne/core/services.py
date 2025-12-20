@@ -111,6 +111,134 @@ class SplitStrategy:
         
         return splits
 
+
+class GraphService:
+    """
+    Handles Graph Algorithms for Debt Simplification.
+    """
+    @staticmethod
+    def simplify_debts(balances: Dict[int, float]) -> List[Tuple[int, int, float]]:
+        """
+        Min-Cash-Flow Algorithm (Greedy Approach).
+        Input: Dict {user_id: net_balance}
+        Output: List of Transactions [(debtor_id, creditor_id, amount)]
+        Complexity: O(N log N) due to sorting/heap.
+        """
+        # Separate into Debtors and Creditors
+        debtors = []
+        creditors = []
+        
+        for uid, amount in balances.items():
+            if amount < -0.01:
+                # Debtors have negative balance
+                heapq.heappush(debtors, (amount, uid)) # Min-heap naturally sorts negative
+            elif amount > 0.01:
+                # Creditors have positive balance
+                # Python's heapq is min-heap. We want max creditor.
+                # Store as negative to pop 'smallest' (most negative) which corresponds to largest magnitude
+                heapq.heappush(creditors, (-amount, uid))
+                
+        transactions = []
+        
+        while debtors and creditors:
+            debt_val, debtor = heapq.heappop(debtors) # e.g. -100
+            credit_val, creditor = heapq.heappop(creditors) # e.g. -50 (represents +50)
+            
+            # Amount to settle is min(abs(debt), abs(credit))
+            amount = min(-debt_val, -credit_val)
+            
+            # Record transaction
+            transactions.append((debtor, creditor, round(amount, 2)))
+            
+            # Update remaining
+            remaining_debt = debt_val + amount # -100 + 50 = -50
+            remaining_credit = credit_val + amount # -50 + 50 = 0
+            
+            if remaining_debt < -0.01:
+                heapq.heappush(debtors, (remaining_debt, debtor))
+                
+            if remaining_credit < -0.01:
+                heapq.heappush(creditors, (remaining_credit, creditor))
+                
+        return transactions
+
+    @staticmethod
+    @transaction.atomic
+    def simplify_group_debts(group):
+        """
+        Applies simplification to a specific group.
+        1. Accesses all *Active* Promises in the group.
+        2. Calculates Net Balances.
+        3. Computes Simplified Edges.
+        4. Replaces old Promises with new Simplified Promises.
+        """
+        # Note: This implementation assumes we have a way to filter promises by group.
+        # Required Model Change or Logic: Promises don't strictly have a 'group' FK in the provided model snippet.
+        # But Expenses do. And Promises are created from Expenses.
+        # Logic: Filter Promises linked to Expenses in this group.
+        from .models import Promise, Expense
+        
+        # 1. Fetch relevant active promises
+        # Promises where the associated expense belongs to this group
+        # Since Promise doesn't direct link to Expense in the model shown (it links User-User), 
+        # we might need to rely on the general "Group Balance" concept.
+        # "Group Simplification" usually implies simplifying *all* debts between members of the group, 
+        # regardless of specific expense origin, assuming they only transact within this group context 
+        # or we treat the group as a closed system.
+        
+        # For this audit, we'll try to be safe. If we simplify *all* debts between these users, 
+        # it might affect non-group debts if they exist. 
+        # However, typically 'simplify_debts(group)' implies we look at the group's net balances.
+        
+        # Calculate balances for group members
+        # We need a selector for this. Let's do it ad-hoc here for the service.
+        members = group.members.all()
+        member_ids = set(m.id for m in members)
+        
+        balances = {uid: 0.0 for uid in member_ids}
+        
+        # Get all active promises between these members
+        relevant_promises = Promise.objects.filter(
+            borrower__in=members,
+            lender__in=members,
+            status__in=[Promise.State.DUE, Promise.State.EXTENSION_REQUESTED]
+        )
+        
+        if not relevant_promises.exists():
+            return
+            
+        for p in relevant_promises:
+            balances[p.borrower.id] -= float(p.amount)
+            balances[p.lender.id] += float(p.amount)
+            
+        # 2. Compute Simplification
+        simplified_txs = GraphService.simplify_debts(balances)
+        
+        # 3. Apply Changes
+        # Strategy: Mark all old relevant promises as 'SETTLED' (or specific 'SIMPLIFIED' status)
+        # And create new ones.
+        
+        # We'll treat them as SETTLED for now to clean slate.
+        relevant_promises.update(status=Promise.State.SETTLED, settled_at=timezone.now())
+        
+        # Create new Promises
+        count = 0
+        for debtor_id, creditor_id, amount in simplified_txs:
+            if amount <= 0.01:
+                continue
+                
+            Promise.objects.create(
+                borrower_id=debtor_id,
+                lender_id=creditor_id,
+                amount=amount,
+                status=Promise.State.DUE,
+                original_due_date=timezone.now() + datetime.timedelta(days=30) 
+            )
+            count += 1
+            
+        return count
+
+
 class TransactionService:
     """
     Handles creation of complex objects (Expenses + Splits + Ledger Entries).
@@ -136,6 +264,7 @@ class TransactionService:
         
         # 2. Calculate Splits
         splits = SplitStrategy.calculate_splits(split_type, amount, member_data)
+        
         
         # 3. Create Ledger Entries & Promises for each split
         for split in splits:
@@ -165,6 +294,16 @@ class TransactionService:
                 status=Promise.State.DUE,
                 original_due_date=timezone.now() + datetime.timedelta(days=30)
             )
+
+            # Ensure Relationship Exists
+            # Payer -> Debtor
+            from .models import Relationship
+            Relationship.objects.get_or_create(user_a=min(payer, debtor, key=lambda x: x.id),
+                                            user_b=max(payer, debtor, key=lambda x: x.id))
+        
+        # 4. Trigger Simplification if Group Exists
+        if group:
+            GraphService.simplify_group_debts(group)
             
         return expense
 
