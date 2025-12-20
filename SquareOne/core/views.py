@@ -10,10 +10,7 @@ from django.db.models import Q
 
 def get_sidebar_context(user):
     """
-    Returns context for the sidebar:
-    - Latest 3 Groups
-    - Latest 3 Active Promises
-    - Top 3 Synergies
+    Returns context for the sidebar.
     """
     groups = user.expense_groups.all().order_by('-created_at')[:3]
     
@@ -33,9 +30,8 @@ def get_sidebar_context(user):
 
 @login_required
 def dashboard(request):
-    """
-    Main dashboard view.
-    """
+
+
     user = request.user
     raw_balances = get_net_balances(user)
     
@@ -53,7 +49,7 @@ def dashboard(request):
     net_balance = total_receivables + total_payables
 
     profile = get_profile(user)
-    profile = get_profile(user)
+
 
     
     context = {
@@ -74,10 +70,8 @@ def dashboard(request):
 @login_required
 @require_POST
 def add_transaction(request):
-    """
-    HTMX: Adds a transaction.
-    Handles P2P (Legacy) and Group Expenses (Phase 6).
-    """
+
+
     try:
         # Common fields
         amount = float(request.POST.get('amount'))
@@ -157,9 +151,8 @@ def add_transaction(request):
 @login_required
 @require_POST
 def settle_debt(request):
-    """
-    HTMX: Settles debt.
-    """
+
+
     try:
         creditor_id = request.POST.get('creditor_id')
         # In this view, User (Debtor) is settling up with Creditor (creditor_id)
@@ -189,9 +182,8 @@ def settle_debt(request):
 @login_required
 @require_POST
 def create_group(request):
-    """
-    HTMX: Create a new group.
-    """
+
+
     try:
         name = request.POST.get('name')
         member_ids = request.POST.getlist('members') # Expecting list of IDs
@@ -213,9 +205,7 @@ def create_group(request):
 
 @login_required
 def group_detail(request, group_id):
-    """
-    HTMX: Returns the dashboard content filtered for a specific group.
-    """
+
     group = get_object_or_404(Group, pk=group_id, members=request.user)
     expenses = group.expenses.order_by('-created_at')
     
@@ -233,9 +223,9 @@ def group_detail(request, group_id):
 
 @login_required
 def group_list(request):
-    """
-    Displays the full list of groups.
-    """
+
+
+
     groups = request.user.expense_groups.all().order_by('-created_at')
     base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
     
@@ -248,9 +238,9 @@ def group_list(request):
 
 @login_required
 def promise_list(request):
-    """
-    Displays the full Promise Protocol UI.
-    """
+
+
+
     promises = get_active_promises(request.user)
     base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
     
@@ -264,9 +254,9 @@ def promise_list(request):
 
 @login_required
 def synergy_list(request):
-    """
-    Displays the full Synergy/Network List.
-    """
+
+
+
     stats = get_user_network_stats(request.user)
     base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
     
@@ -279,9 +269,9 @@ def synergy_list(request):
 
 @login_required
 def group_add_expense(request, group_id):
-    """
-    Renders the Add Expense form for a group.
-    """
+
+
+
     group = get_object_or_404(Group, pk=group_id, members=request.user)
     context = {
         'group': group,
@@ -291,18 +281,17 @@ def group_add_expense(request, group_id):
 
 @login_required
 def get_add_member_form(request, group_id):
-    """
-    Renders the Add Member modal.
-    """
+
+
+
     group = get_object_or_404(Group, pk=group_id, members=request.user)
     return render(request, 'core/partials/add_member_modal.html', {'group': group})
 
 @login_required
 @require_POST
 def add_group_member(request, group_id):
-    """
-    HTMX: Ads a member to the group by username.
-    """
+
+
     try:
         group = get_object_or_404(Group, pk=group_id, members=request.user)
         username = request.POST.get('username')
@@ -319,9 +308,9 @@ def add_group_member(request, group_id):
 
 @login_required
 def get_split_form(request):
-    """
-    HTMX: Returns the specific input fields based on Split Type.
-    """
+
+
+
     split_type = request.GET.get('split_type')
     group_id = request.GET.get('group_id')
     group = get_object_or_404(Group, pk=group_id)
@@ -337,9 +326,8 @@ def get_split_form(request):
 @login_required
 @require_POST
 def request_extension(request, promise_id):
-    """
-    HTMX: Debtor requests extension with Reason and Date.
-    """
+
+
     promise = get_object_or_404(Promise, pk=promise_id, borrower=request.user)
     if promise.status == Promise.State.DUE:
         date_str = request.POST.get('requested_date')
@@ -365,9 +353,8 @@ def request_extension(request, promise_id):
 @login_required
 @require_POST
 def accept_extension(request, promise_id):
-    """
-    HTMX: Lender accepts extension (possibly with modified date).
-    """
+
+
     from .services import ExtensionService
     promise = get_object_or_404(Promise, pk=promise_id, lender=request.user)
     
@@ -394,9 +381,7 @@ def accept_extension(request, promise_id):
 @login_required
 @require_POST
 def reject_extension(request, promise_id):
-    """
-    HTMX: Lender rejects extension.
-    """
+
     from .services import ExtensionService
     promise = get_object_or_404(Promise, pk=promise_id, lender=request.user)
     
@@ -408,9 +393,7 @@ def reject_extension(request, promise_id):
 @login_required
 @require_POST
 def delete_group(request, group_id):
-    """
-    HTMX: Deletes a group.
-    """
+
     group = get_object_or_404(Group, pk=group_id)
     # Authorization check
     if request.user not in group.members.all():
@@ -424,9 +407,8 @@ def delete_group(request, group_id):
     return response
 
 def signup(request):
-    """
-    Handles user signup.
-    """
+
+
     if request.method == 'POST':
         from .forms import SignUpForm
         from django.contrib.auth import login

@@ -13,16 +13,12 @@ def get_user_reliability(user: User) -> float:
     return getattr(user.profile, 'reliability_rating', 0.0)
 
 def get_relationships_for_user(user: User) -> List[Dict[str, Any]]:
-    """
-    Returns specific relationship details for a user.
-    """
+
     rels = Relationship.objects.filter(Q(user_a=user) | Q(user_b=user))
     return rels
 
 def get_net_balances(user: User) -> Dict[str, float]:
-    """
-    Calculates net balances (Credits - Debits) for a user against all others.
-    """
+
     credits = LedgerEntry.objects.filter(credit_user=user).values('debit_user').annotate(total=Sum('amount'))
     debits = LedgerEntry.objects.filter(debit_user=user).values('credit_user').annotate(total=Sum('amount'))
     
@@ -49,9 +45,7 @@ def get_active_promises(user: User) -> Dict[str, Any]:
     }
 
 def get_heatmap_data(user: User) -> List[Dict[str, Any]]:
-    """
-    Generates data for the Repayment Heatmap.
-    """
+
     import calendar
     from django.utils import timezone
     from datetime import date
@@ -97,31 +91,23 @@ def get_heatmap_data(user: User) -> List[Dict[str, Any]]:
     return heatmap
 
 def get_recent_transactions(user: User, limit: int = 50) -> List[LedgerEntry]:
-    """
-    Returns the latest transactions for the user (Audit Log).
-    """
+
     return LedgerEntry.objects.filter(
         Q(debit_user=user) | Q(credit_user=user)
     ).order_by('-timestamp')[:limit]
 
 def get_user_network_stats(user: User) -> List[Dict[str, Any]]:
-    """
-    Returns network stats for the user (Synergy, Balances).
-    Sorted by Synergy Score (Desc).
-    """
-    # 1. Get Balances
-    balances = get_net_balances(user) # Returns {user_id: amount}
+    balances = get_net_balances(user)
     
-    # 2. Get Relationships
     rels = Relationship.objects.filter(Q(user_a=user) | Q(user_b=user))
+
     rel_map = {}
     for r in rels:
         other = r.user_b if r.user_a == user else r.user_a
-        # Use ID for mapping since generic user object might not hash same
         rel_map[other.id] = r
         
-    # 3. Merge
     all_user_ids = set(balances.keys()) | set(rel_map.keys())
+
     
     if not all_user_ids:
         return []

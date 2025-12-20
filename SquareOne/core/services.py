@@ -16,38 +16,20 @@ class ScoringService:
     
     @staticmethod
     def calculate_decay_penalty(base_penalty: float, days_overdue: float) -> float:
-        """
-        Credibility Decay (Time Value of Money Model)
-        Formula: P(t) = P_base * (1 + r)^t
-        Implementation: penalty = base_penalty * (days_overdue ** 1.5)
-        
-        Reasoning: The longer a debt is unpaid, the "cost" accelerates non-linearly.
-        """
-        # Using the specific implementation formula requested:
-        # penalty = base_penalty * (days_overdue ** 1.5)
         if days_overdue <= 0:
             return 0.0
         return base_penalty * (days_overdue ** 1.5)
 
+
     @staticmethod
     def calculate_sybil_damper(amount: float, forgiveness_count: int) -> float:
-        """
-        The Sybil Damper (Diminishing Returns Model)
-        Formula: E = (log10(Amount) * 10) * (0.5 ^ k)
-        Where k = count of previous forgiveness events.
-        
-        Reasoning:
-        - Logarithmic Scaling: Prevents Whales from dominating.
-        - Exponential Decay: Prevents loop farming.
-        """
         if amount <= 0:
             return 0.0
+
         
-        # log10(Amount) * 10
         base_impact = math.log10(float(amount)) * 10
-        
-        # Damping factor: 0.5 ^ k
         damping_factor = 0.5 ** forgiveness_count
+
         
         return base_impact * damping_factor
 
@@ -118,27 +100,18 @@ class GraphService:
     """
     @staticmethod
     def simplify_debts(balances: Dict[int, float]) -> List[Tuple[int, int, float]]:
-        """
-        Min-Cash-Flow Algorithm (Greedy Approach).
-        Input: Dict {user_id: net_balance}
-        Output: List of Transactions [(debtor_id, creditor_id, amount)]
-        Complexity: O(N log N) due to sorting/heap.
-        """
         # Separate into Debtors and Creditors
         debtors = []
         creditors = []
         
         for uid, amount in balances.items():
             if amount < -0.01:
-                # Debtors have negative balance
-                heapq.heappush(debtors, (amount, uid)) # Min-heap naturally sorts negative
+                heapq.heappush(debtors, (amount, uid)) 
             elif amount > 0.01:
-                # Creditors have positive balance
-                # Python's heapq is min-heap. We want max creditor.
-                # Store as negative to pop 'smallest' (most negative) which corresponds to largest magnitude
                 heapq.heappush(creditors, (-amount, uid))
                 
         transactions = []
+
         
         while debtors and creditors:
             debt_val, debtor = heapq.heappop(debtors) # e.g. -100
@@ -165,34 +138,10 @@ class GraphService:
     @staticmethod
     @transaction.atomic
     def simplify_group_debts(group):
-        """
-        Applies simplification to a specific group.
-        1. Accesses all *Active* Promises in the group.
-        2. Calculates Net Balances.
-        3. Computes Simplified Edges.
-        4. Replaces old Promises with new Simplified Promises.
-        """
-        # Note: This implementation assumes we have a way to filter promises by group.
-        # Required Model Change or Logic: Promises don't strictly have a 'group' FK in the provided model snippet.
-        # But Expenses do. And Promises are created from Expenses.
-        # Logic: Filter Promises linked to Expenses in this group.
         from .models import Promise, Expense
         
-        # 1. Fetch relevant active promises
-        # Promises where the associated expense belongs to this group
-        # Since Promise doesn't direct link to Expense in the model shown (it links User-User), 
-        # we might need to rely on the general "Group Balance" concept.
-        # "Group Simplification" usually implies simplifying *all* debts between members of the group, 
-        # regardless of specific expense origin, assuming they only transact within this group context 
-        # or we treat the group as a closed system.
-        
-        # For this audit, we'll try to be safe. If we simplify *all* debts between these users, 
-        # it might affect non-group debts if they exist. 
-        # However, typically 'simplify_debts(group)' implies we look at the group's net balances.
-        
-        # Calculate balances for group members
-        # We need a selector for this. Let's do it ad-hoc here for the service.
         members = group.members.all()
+        # Simplification logic for group
         member_ids = set(m.id for m in members)
         
         balances = {uid: 0.0 for uid in member_ids}
@@ -206,22 +155,18 @@ class GraphService:
         
         if not relevant_promises.exists():
             return
+
             
         for p in relevant_promises:
             balances[p.borrower.id] -= float(p.amount)
             balances[p.lender.id] += float(p.amount)
             
-        # 2. Compute Simplification
         simplified_txs = GraphService.simplify_debts(balances)
         
-        # 3. Apply Changes
-        # Strategy: Mark all old relevant promises as 'SETTLED' (or specific 'SIMPLIFIED' status)
-        # And create new ones.
-        
-        # We'll treat them as SETTLED for now to clean slate.
         relevant_promises.update(status=Promise.State.SETTLED, settled_at=timezone.now())
         
         # Create new Promises
+
         count = 0
         for debtor_id, creditor_id, amount in simplified_txs:
             if amount <= 0.01:
@@ -248,11 +193,7 @@ class TransactionService:
     @staticmethod
     @transaction.atomic
     def create_expense(payer: User, amount: float, description: str, split_type: str, member_data: List[Dict[str, Any]], group=None):
-        """
-        Creates an Expense and corresponding LedgerEntries (and Promises).
-        """
-        # 1. Create Expense Record
-        from .models import Expense, Promise # Avoid circular import
+        from .models import Expense, Promise 
         
         expense = Expense.objects.create(
             payer=payer,
@@ -262,22 +203,18 @@ class TransactionService:
             split_type=split_type
         )
         
-        # 2. Calculate Splits
         splits = SplitStrategy.calculate_splits(split_type, amount, member_data)
         
-        
-        # 3. Create Ledger Entries & Promises for each split
         for split in splits:
             debtor = split['user']
             debt_amount = split['amount']
             
             if debtor == payer:
-                continue # Skip self-debt
+                continue 
                 
             if debt_amount <= 0:
                 continue
 
-            # Create Ledger Entry
             LedgerEntry.objects.create(
                 expense=expense,
                 debit_user=debtor,
@@ -286,7 +223,6 @@ class TransactionService:
                 transaction_type='EXPENSE'
             )
             
-            # Create Promise
             Promise.objects.create(
                 borrower=debtor,
                 lender=payer,
@@ -295,25 +231,19 @@ class TransactionService:
                 original_due_date=timezone.now() + datetime.timedelta(days=30)
             )
 
-            # Ensure Relationship Exists
-            # Payer -> Debtor
             from .models import Relationship
             Relationship.objects.get_or_create(user_a=min(payer, debtor, key=lambda x: x.id),
                                             user_b=max(payer, debtor, key=lambda x: x.id))
         
-        # 4. Trigger Simplification if Group Exists
         if group:
             GraphService.simplify_group_debts(group)
             
         return expense
 
+
     @staticmethod
     @transaction.atomic
     def process_forgiveness(debtor: Profile, creditor: Profile, amount: float):
-        """
-        Processes a forgiveness transaction and updates scores using Sybil Damper.
-        """
-        # 1. Create Ledger Entry
         LedgerEntry.objects.create(
             debit_user=debtor.user,
             credit_user=creditor.user,
@@ -321,8 +251,6 @@ class TransactionService:
             transaction_type='FORGIVENESS'
         )
         
-        # 2. Update Relationship (Synergy & Forgiveness Count)
-        # Ensure consistent ordering for unique_together constraint lookup
         u1, u2 = (debtor.user, creditor.user) if debtor.user.id < creditor.user.id else (creditor.user, debtor.user)
         
         rel, created = Relationship.objects.get_or_create(
@@ -330,30 +258,20 @@ class TransactionService:
             user_b=u2
         )
         
-        # Current forgiveness count for this specific pair
-        # Note: The Requirement says "count of previous forgiveness events with this specific user".
-        # Assuming directionality matters, but Relationship is undirected (A-B).
-        # We will track count on the Relationship object.
-        
         k = rel.forgiveness_count
         
-        # 3. Calculate Impact
         impact = ScoringService.calculate_sybil_damper(amount, k)
         
-        # 4. Apply Impact
-        # Improve Synergy
         new_synergy = min(100.0, rel.synergy_score + impact)
         rel.synergy_score = new_synergy
         rel.forgiveness_count += 1
         rel.save()
         
-        # Optionally update Empathy (Lender) and Reliability (Borrower)
-        # (Not strictly specified in formulas, but implied by 'Dual-Reputation' Engine)
-        creditor.empathy_index += impact * 0.1 # Small boost to empathy
+        creditor.empathy_index += impact * 0.1
         creditor.save()
         
-        # Reliability recovery could be modeled here too
         return new_synergy
+
 
     @staticmethod
     @transaction.atomic
@@ -425,52 +343,30 @@ class ExtensionService:
     @staticmethod
     @transaction.atomic
     def process_rejection(promise: 'Promise'):
-        """
-        Lender rejects the extension.
-        Penalty: Decreases Lender's Empathy Score.
-        """
         lender_profile = promise.lender.profile
-        
-        # Penality: -0.5 Empathy (Hardcoded for now)
         lender_profile.empathy_index = max(0.0, lender_profile.empathy_index - 0.5)
         lender_profile.save()
         
-        # Reset Promise State
-        promise.status = 'DUE' # Use string or import Promise.State
+        promise.status = 'DUE'
         promise.save()
+
         
     @staticmethod
     @transaction.atomic
     def process_acceptance(promise: 'Promise', new_due_date):
-        """
-        Lender accepts the extension (possibly with a modified date).
-        Updates scoring:
-        - Borrower Reliability: Decreases (failure to meet original).
-        - Lender Empathy: Increases (flexibility).
-        - Synergy: Increases.
-        """
-        # 1. Update Promise
         promise.original_due_date = new_due_date
-        # Reset to DUE so it continues being tracked as an active promise
         promise.status = 'DUE'
         promise.save()
         
-        # 2. Score Updates
         borrower_profile = promise.borrower.profile
         lender_profile = promise.lender.profile
         
-        # Borrower Penalty: Reliability hit for needing extension
-        # Decrease by 10 points (floor at 0)
         borrower_profile.reliability_rating = max(0.0, borrower_profile.reliability_rating - 10.0)
         borrower_profile.save()
         
-        # Lender Reward: Empathy boost for granting extension
-        # Increase by 5 points (cap at 100)
         lender_profile.empathy_index = min(100.0, lender_profile.empathy_index + 5.0)
         lender_profile.save()
         
-        # 3. Improve Synergy
-        # Ensure consistent ordering
         u1, u2 = (promise.borrower, promise.lender) if promise.borrower.id < promise.lender.id else (promise.lender, promise.borrower)
         
         rel, created = Relationship.objects.get_or_create(
@@ -478,7 +374,7 @@ class ExtensionService:
             user_b=u2
         )
         
-        # Boost Synergy: +2.0
         rel.synergy_score = min(100.0, rel.synergy_score + 2.0)
         rel.save()
+
 
