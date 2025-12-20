@@ -40,3 +40,10 @@ def get_net_balances(user: User) -> Dict[str, float]:
 
 def get_top_lenders_by_empathy(limit: int = 3):
     return Profile.objects.order_by('-empathy_index')[:limit]
+
+def get_active_promises(user: User) -> Dict[str, Any]:
+    from .models import Promise
+    return {
+        'made': Promise.objects.filter(borrower=user).exclude(status=Promise.State.SETTLED).order_by('original_due_date'),
+        'received': Promise.objects.filter(lender=user).exclude(status=Promise.State.SETTLED).order_by('original_due_date')
+    }

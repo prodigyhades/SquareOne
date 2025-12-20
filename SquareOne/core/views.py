@@ -3,8 +3,9 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from .services import TransactionService
-from .selectors import get_net_balances, get_profile
+from .selectors import get_net_balances, get_profile, get_active_promises
 from django.contrib.auth.models import User
+from .models import Promise
 
 @login_required
 def dashboard(request):
@@ -12,12 +13,23 @@ def dashboard(request):
     Main dashboard view.
     """
     user = request.user
-    balances = get_net_balances(user)
+    raw_balances = get_net_balances(user)
+    
+    # Enrich balances with User objects
+    balance_user_ids = raw_balances.keys()
+    balance_users = User.objects.filter(id__in=balance_user_ids)
+    user_map = {u.id: u for u in balance_users}
+    
+    # Create dict: {User_obj: amount}
+    balances = {user_map[uid]: amt for uid, amt in raw_balances.items() if uid in user_map}
+
     profile = get_profile(user)
+    promises = get_active_promises(user)
     
     context = {
         'profile': profile,
         'balances': balances,
+        'promises': promises,
     }
     return render(request, 'core/dashboard.html', context)
 
@@ -82,3 +94,29 @@ def settle_debt(request):
 
     except Exception as e:
         return HttpResponseBadRequest(str(e))
+
+@login_required
+@require_POST
+def request_extension(request, promise_id):
+    """
+    HTMX: Debtor requests extension.
+    """
+    promise = get_object_or_404(Promise, pk=promise_id, borrower=request.user)
+    if promise.status == Promise.State.DUE:
+        promise.status = Promise.State.EXTENSION_REQUESTED
+        promise.save()
+        return HttpResponse('<span class="text-yellow-500">Extension Requested</span>')
+    return HttpResponseBadRequest("Invalid state")
+
+@login_required
+@require_POST
+def agree_extension(request, promise_id):
+    """
+    HTMX: Lender agrees to extension.
+    """
+    promise = get_object_or_404(Promise, pk=promise_id, lender=request.user)
+    if promise.status == Promise.State.EXTENSION_REQUESTED:
+        promise.status = Promise.State.AGREED
+        promise.save()
+        return HttpResponse('<span class="text-green-500">Agreed (Frozen)</span>')
+    return HttpResponseBadRequest("Invalid state")

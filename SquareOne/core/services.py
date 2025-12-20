@@ -109,6 +109,7 @@ class TransactionService:
     def create_transaction(debit_user: User, credit_user: User, amount: float, transaction_type: str = 'EXPENSE'):
         """
         Creates a simple transaction (Expense or Payment).
+        Also manages Lifecycle of Promises.
         """
         LedgerEntry.objects.create(
             debit_user=debit_user,
@@ -116,11 +117,25 @@ class TransactionService:
             amount=amount,
             transaction_type=transaction_type
         )
-        # TODO: Trigger any side effects if specific types (like Payment -> Improvement)
-        if transaction_type == 'PAYMENT':
-            # Simplified logic: Payment improves reliability linearly or via some formula?
-            # Prompt says "Clear your debt ... recover 12 points".
-            # We'll leave it simple for now or delegate to scoring.
+        
+        if transaction_type == 'EXPENSE':
+            # Create a Promise to pay back
+            # Default due date: 30 days from now
+            from .models import Promise # Loop avoidance
+            import datetime
+            Promise.objects.create(
+                borrower=debit_user,
+                lender=credit_user,
+                amount=amount,
+                status=Promise.State.DUE,
+                original_due_date=timezone.now() + datetime.timedelta(days=30)
+            )
+            
+        elif transaction_type == 'PAYMENT':
+            # Resolve existing promises?
+            # For this MVP, we won't auto-resolve promises because a payment might cover multiple or partial promises.
+            # But we could 'Settle' the oldest ones.
+            # Leaving as Future Work or "Manual Settlement" in Admin for now to keep complexity down.
             pass
 
 class GraphService:

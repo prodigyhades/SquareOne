@@ -9,8 +9,8 @@
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
-<body class="bg-black text-zinc-100 font-sans antialiased">
-    <nav class="p-4 border-b border-zinc-800 flex justify-between items-center bg-black">
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased text-lg leading-relaxed selection:bg-emerald-500 selection:text-white">
+    <nav class="p-4 border-b border-zinc-900/50 flex justify-between items-center backdrop-blur-md sticky top-0 z-50">
         <h1 class="text-2xl font-bold tracking-tighter text-white">SquareOne</h1>
         <div class="text-sm text-zinc-400">
             {% if user.is_authenticated %}

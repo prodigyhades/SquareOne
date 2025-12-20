@@ -23,6 +23,6 @@ venv.bak/
 .idea/
 
 ideation.txt
-master_prompt
+master_prompt.md
 
 .agent

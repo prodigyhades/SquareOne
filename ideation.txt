@@ -6,6 +6,7 @@ MAINTAIN A JOURNAL
 - owes/owned/net worth graph
 - Having a custom currency (Berries)
 
+-- TARGET AUDIENCE
 -- ERROR HANDLING
 -- PENDING TAB
 

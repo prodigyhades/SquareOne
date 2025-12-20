@@ -1,67 +1,201 @@
 {% extends 'core/base.html' %}
 
 {% block content %}
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-    <!-- User Stats (Top Left) -->
-    <div class="bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
-        <h2 class="text-xl font-bold mb-4 text-green-500">Your Trust Score</h2>
-        <div class="flex justify-between items-center">
-            <div>
-                <p class="text-zinc-400 text-sm">Reliability</p>
-                <p class="text-3xl font-mono">{{ profile.reliability_rating|floatformat:0 }}</p>
+<style>
+    /* HTMX Swapping Transitions */
+    .htmx-swapping {
+        opacity: 0;
+        transition: opacity 200ms ease-out;
+    }
+    .htmx-added {
+        animation: pulse-soft 500ms ease-in-out;
+    }
+    @keyframes pulse-soft {
+        0% { transform: scale(0.98); opacity: 0.8; }
+        50% { transform: scale(1.02); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+    }
+</style>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-32 h-full">
+    <!-- Nudge Banner (HTMX Placeholder) -->
+    <div class="col-span-1 lg:col-span-2 hidden" id="nudge-container"></div>
+
+    <!-- Status Shields -->
+    <div class="p-4 flex flex-col justify-center items-center">
+        <h2 class="sr-only">Your Status</h2>
+        <div class="flex justify-center items-center gap-8 w-full max-w-md">
+            <!-- Reliability Shield -->
+            <div class="group text-center cursor-pointer relative" onclick="this.classList.toggle('active')">
+                <div class="transition-transform duration-300 group-hover:scale-105">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 md:w-20 md:h-20 mx-auto {% if profile.reliability_rating > 900 %}text-emerald-500{% else %}text-amber-500{% endif %}" fill="currentColor" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+                </div>
+                <p class="mt-3 text-[10px] md:text-xs font-bold uppercase tracking-widest text-zinc-500">Reliability</p>
+                <p class="text-xl md:text-2xl font-mono mt-1 blur-sm group-hover:blur-0 transition-all duration-300">{{ profile.reliability_rating|floatformat:0 }}</p>
             </div>
-            <div>
-                <p class="text-zinc-400 text-sm">Empathy Index</p>
-                <p class="text-3xl font-mono">{{ profile.empathy_index|floatformat:0 }}</p>
-            </div>
-            <div class="text-center">
-                <span class="text-4xl">
-                    {% if profile.reliability_rating > 900 %}🛡️{% else %}⚠️{% endif %}
-                </span>
+
+            <!-- Empathy Shield -->
+            <div class="group text-center cursor-pointer relative">
+                <div class="transition-transform duration-300 group-hover:scale-105">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 md:w-20 md:h-20 mx-auto text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                </div>
+                <p class="mt-3 text-[10px] md:text-xs font-bold uppercase tracking-widest text-zinc-500">Empathy</p>
+                <p class="text-xl md:text-2xl font-mono mt-1 blur-sm group-hover:blur-0 transition-all duration-300">{{ profile.empathy_index|floatformat:0 }}</p>
             </div>
         </div>
     </div>
 
-    <!-- Quick Action: Add Expense (Top Right) - Hick's Law Optimized -->
-    <div class="bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
-        <h2 class="text-xl font-bold mb-4 text-red-500">Add Expense</h2>
-        <form hx-post="{% url 'add_transaction' %}" hx-swap="none" class="space-y-4">
-            <div>
-                <label class="block text-sm text-zinc-400 mb-1">To who?</label>
-                <!-- Simple Text Input for Username for MVP -->
-                <input type="text" name="credit_user" class="w-full bg-black border border-zinc-800 rounded p-2 focus:border-red-500 outline-none text-white" placeholder="Username">
+    <!-- Quick Action: Add Expense (Constrained Width & Balanced Inputs) -->
+    <div class="p-4 flex flex-col justify-center items-center">
+        <form hx-post="{% url 'add_transaction' %}" hx-swap="none" class="space-y-6 w-full max-w-md">
+            <div class="relative group">
+                <input type="text" name="credit_user" class="w-full bg-transparent border-b border-zinc-800 py-3 text-2xl focus:border-amber-500 outline-none text-white transition-colors placeholder-zinc-800" placeholder="@username" required>
             </div>
-            <div>
-                <label class="block text-sm text-zinc-400 mb-1">How much?</label>
-                <input type="number" name="amount" class="w-full bg-black border border-zinc-800 rounded p-2 focus:border-red-500 outline-none text-white" placeholder="0.00">
+            <div class="relative group">
+                <input type="number" name="amount" class="w-full bg-transparent border-b border-zinc-800 py-3 text-3xl font-light focus:border-amber-500 outline-none text-white transition-colors placeholder-zinc-800" placeholder="0.00" required>
             </div>
-            <button type="submit" class="w-full bg-white hover:bg-zinc-200 text-black font-bold py-3 rounded-lg transition-colors">
-                Split Equally (Def.)
+            <input type="hidden" name="description" value="Split Equally">
+            <button type="submit" class="w-full bg-zinc-100 hover:bg-white text-zinc-950 text-lg font-bold py-4 rounded-xl transition-transform active:scale-95 shadow-lg shadow-zinc-900/20 h-[60px] flex items-center justify-center">
+                Split Equally
             </button>
         </form>
     </div>
 
-    <!-- Network / Balances (Bottom) -->
-    <div class="col-span-1 md:col-span-2 bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
-        <h2 class="text-xl font-bold mb-4 text-white">Network Balances</h2>
-        <div class="space-y-2">
-            {% for user_id, amount in balances.items %}
-                <div class="flex justify-between items-center p-3 bg-black rounded border border-zinc-800">
-                    <span class="font-bold">User {{ user_id }}</span> <!-- In real app, resolve ID to Name -->
-                    <span class="font-mono {% if amount > 0 %}text-green-500{% else %}text-red-500{% endif %}">
-                        {% if amount > 0 %} +{{ amount }} {% else %} {{ amount }} {% endif %}
-                    </span>
-                    {% if amount < 0 %}
-                    <!-- Fitts's Law: Pay Button is prominent -->
-                    <button class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-bold text-sm">
-                        Settle Up
-                    </button>
-                    {% endif %}
+    <!-- Active Promises (Full Width) -->
+    <div class="col-span-1 lg:col-span-2 bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
+        <h2 class="text-xl font-bold mb-4 text-yellow-500">Promise Protocol</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Promises I Made (Debts) -->
+            <div>
+                <h3 class="text-lg font-semibold text-zinc-400 mb-2">Promises You Made (Pay these!)</h3>
+                <div class="space-y-2">
+                    {% for p in promises.made %}
+                        <div class="p-3 bg-black rounded border border-zinc-800 flex justify-between items-center">
+                            <div>
+                                <div class="text-white font-bold">To {{ p.lender.username }}</div>
+                                <div class="text-sm text-zinc-500">Amount: {{ p.amount }}</div>
+                                {% if p.days_overdue > 0 %}
+                                    <div class="text-xs text-red-500 mt-1">Overdue: {{ p.days_overdue|floatformat:1 }} days</div>
+                                {% else %}
+                                    <div class="text-xs text-green-500 mt-1">Due: {{ p.original_due_date|date:"M d" }}</div>
+                                {% endif %}
+                            </div>
+                            <div id="promise-status-{{ p.id }}">
+                                {% if p.status == 'DUE' %}
+                                    <button hx-post="{% url 'request_extension' p.id %}" hx-swap="outerHTML" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-1 rounded">
+                                        Request Extension
+                                    </button>
+                                {% else %}
+                                    <span class="text-sm text-yellow-500">{{ p.get_status_display }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% empty %}
+                        <p class="text-zinc-600 text-sm">No active promises made.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Promises Received (Credits) -->
+            <div>
+                <h3 class="text-lg font-semibold text-zinc-400 mb-2">Promises Received (People owe you)</h3>
+                <div class="space-y-2">
+                    {% for p in promises.received %}
+                        <div class="p-3 bg-black rounded border border-zinc-800 flex justify-between items-center">
+                            <div>
+                                <div class="text-white font-bold">From {{ p.borrower.username }}</div>
+                                <div class="text-sm text-zinc-500">Amount: {{ p.amount }}</div>
+                            </div>
+                            <div id="promise-action-{{ p.id }}">
+                                {% if p.status == 'EXTENSION_REQUESTED' %}
+                                    <button hx-post="{% url 'agree_extension' p.id %}" hx-swap="outerHTML" class="text-xs bg-green-900 hover:bg-green-800 text-green-300 px-3 py-1 rounded border border-green-700">
+                                        Agree
+                                    </button>
+                                {% else %}
+                                    <span class="text-sm text-zinc-500">{{ p.get_status_display }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% empty %}
+                        <p class="text-zinc-600 text-sm">No active promises received.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Network / Balances (Tightened Density) -->
+    <div class="col-span-1 lg:col-span-2 p-4 pb-32 max-w-4xl mx-auto w-full">
+        <h2 class="text-xl font-bold mb-6 text-white tracking-tight">Your Network</h2>
+        <div class="space-y-3">
+            {% for network_user, amount in balances.items %}
+                <!-- Row: Height optimized, padded for 60px min target -->
+                <div onclick="selectUser('{{ network_user.id }}', '{{ amount }}', '{{ network_user.get_full_name|default:network_user.username|escapejs }}')" class="cursor-pointer group relative overflow-hidden rounded-xl bg-zinc-900/40 hover:bg-zinc-900/80 border border-zinc-900 hover:border-zinc-800 transition-all duration-200 p-4 h-[72px] flex justify-between items-center selection-row" data-uid="{{ network_user.id }}">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-zinc-800/80 flex items-center justify-center text-zinc-400 font-bold text-sm">
+                            {{ network_user.username|slice:":1"|upper }}
+                        </div>
+                        <span class="font-medium text-lg text-zinc-200">{{ network_user.get_full_name|default:network_user.username }}</span>
+                    </div>
+                    
+                    <div class="text-right flex flex-col justify-center">
+                        <span class="block font-mono text-xl leading-none mb-1 {% if amount > 0 %}text-emerald-500{% else %}text-amber-500{% endif %}">
+                            {% if amount > 0 %} +{{ amount }} {% else %} {{ amount }} {% endif %}
+                        </span>
+                        <span class="text-[10px] uppercase tracking-wider text-zinc-600 font-bold">
+                            {% if amount > 0 %}Owes You{% else %}Pay Now{% endif %}
+                        </span>
+                    </div>
                 </div>
             {% empty %}
-                <p class="text-zinc-500">No active debts.</p>
+                <p class="text-zinc-600 italic text-center py-8">No active debts.</p>
             {% endfor %}
         </div>
     </div>
 </div>
+
+<!-- Fitts's Law: Thumb Zone Action Bar -->
+<div id="action-bar" class="fixed bottom-0 left-0 w-full p-4 bg-gradient-to-t from-black to-zinc-950/90 backdrop-blur-xl border-t border-zinc-900 translate-y-full transition-transform duration-300 z-50 flex items-center justify-between gap-4">
+    <div class="text-zinc-400 text-sm pl-2">
+        Selected: <span id="selected-user" class="text-white font-bold">--</span>
+    </div>
+    
+    <form hx-post="{% url 'settle_debt' %}" hx-swap="none" class="flex-1 max-w-sm">
+        <input type="hidden" name="creditor_id" id="settle-input-id">
+        <button id="action-btn" type="submit" class="w-full bg-white text-zinc-950 font-bold py-4 rounded-xl text-lg shadow-lg shadow-white/10 active:scale-95 transition-all">
+            Settle Up
+        </button>
+    </form>
+</div>
+
+<script>
+    function selectUser(uid, amount, name) {
+        // Reset styles
+        document.querySelectorAll('.selection-row').forEach(el => el.classList.remove('ring-2', 'ring-emerald-500', 'bg-zinc-900'));
+        
+        const row = document.querySelector(`[data-uid="${uid}"]`);
+        if(row) row.classList.add('ring-2', 'ring-emerald-500', 'bg-zinc-900');
+
+        const bar = document.getElementById('action-bar');
+        const userSpan = document.getElementById('selected-user');
+        const inputId = document.getElementById('settle-input-id');
+        const btn = document.getElementById('action-btn');
+
+        userSpan.innerText = name || `User ${uid}`;
+        inputId.value = uid;
+        
+        // Show bar
+        bar.classList.remove('translate-y-full');
+
+        // Logic for Pay vs Remind (simple toggle based on amount)
+        if (amount < 0) {
+            btn.innerText = `Pay ${Math.abs(amount)}`;
+            btn.className = "w-full bg-amber-500 hover:bg-amber-400 text-black font-bold py-4 rounded-xl text-lg shadow-lg shadow-amber-500/20 active:scale-95 transition-all";
+        } else {
+            btn.innerText = "Remind to Pay"; // Placeholder logic
+            btn.className = "w-full bg-zinc-800 text-white font-bold py-4 rounded-xl text-lg active:scale-95 transition-all cursor-not-allowed opacity-50";
+        }
+    }
+</script>
 {% endblock %}
