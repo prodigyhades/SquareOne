@@ -66,6 +66,11 @@ class Promise(models.Model):
     
     original_due_date = models.DateTimeField()
     frozen_at = models.DateTimeField(null=True, blank=True, help_text="Timestamp when state moved to AGREED")
+    
+    # Extension Negotiation Fields
+    requested_due_date = models.DateTimeField(null=True, blank=True)
+    extension_reason = models.TextField(null=True, blank=True)
+    
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):

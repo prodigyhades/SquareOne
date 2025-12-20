@@ -43,6 +43,7 @@ def add_transaction(request):
     try:
         credit_username = request.POST.get('credit_user')
         amount = float(request.POST.get('amount'))
+        date_str = request.POST.get('due_date') # Format: YYYY-MM-DD from HTML date input
         
         # Simple validation
         if amount <= 0:
@@ -50,12 +51,25 @@ def add_transaction(request):
             
         credit_user = User.objects.get(username=credit_username)
         
+        due_date = None
+        if date_str:
+            from django.utils.dateparse import parse_date
+            import datetime
+            from django.utils import timezone
+            parsed_date = parse_date(date_str)
+            if parsed_date:
+                # Convert date to datetime (end of day or current time? Usually EOD for deadlines, but let's keep it simple: Start of day in current time, or just naive conversion + make aware)
+                # Actually, models.DateTimeField expects a datetime.
+                # Let's clean this up:
+                due_date = timezone.make_aware(datetime.datetime.combine(parsed_date, datetime.time.max))
+
         # Use TransactionService
         TransactionService.create_transaction(
             debit_user=credit_user, # The selected user (e.g. Alice) owes me (splits). Or I paid for them.
             credit_user=request.user, # I paid.
             amount=amount,
-            transaction_type='EXPENSE'
+            transaction_type='EXPENSE',
+            due_date=due_date
         )
         
     except Exception as e:
@@ -99,24 +113,69 @@ def settle_debt(request):
 @require_POST
 def request_extension(request, promise_id):
     """
-    HTMX: Debtor requests extension.
+    HTMX: Debtor requests extension with Reason and Date.
     """
     promise = get_object_or_404(Promise, pk=promise_id, borrower=request.user)
     if promise.status == Promise.State.DUE:
+        date_str = request.POST.get('requested_date')
+        reason = request.POST.get('reason')
+        
+        if date_str:
+            from django.utils.dateparse import parse_date
+            import datetime
+            from django.utils import timezone
+            parsed_date = parse_date(date_str)
+            if parsed_date:
+                 requested_date = timezone.make_aware(datetime.datetime.combine(parsed_date, datetime.time.max))
+                 promise.requested_due_date = requested_date
+        
+        if reason:
+            promise.extension_reason = reason
+            
         promise.status = Promise.State.EXTENSION_REQUESTED
         promise.save()
-        return HttpResponse('<span class="text-yellow-500">Extension Requested</span>')
+        return HttpResponse('<span class="text-yellow-500 fa-fade">Extension Requested</span>')
     return HttpResponseBadRequest("Invalid state")
 
 @login_required
 @require_POST
-def agree_extension(request, promise_id):
+def accept_extension(request, promise_id):
     """
-    HTMX: Lender agrees to extension.
+    HTMX: Lender accepts extension (possibly with modified date).
     """
+    from .services import ExtensionService
     promise = get_object_or_404(Promise, pk=promise_id, lender=request.user)
+    
     if promise.status == Promise.State.EXTENSION_REQUESTED:
-        promise.status = Promise.State.AGREED
-        promise.save()
-        return HttpResponse('<span class="text-green-500">Agreed (Frozen)</span>')
+        date_str = request.POST.get('new_due_date')
+        if not date_str:
+             return HttpResponseBadRequest("New Due Date Required")
+             
+        from django.utils.dateparse import parse_date
+        import datetime
+        from django.utils import timezone
+        parsed_date = parse_date(date_str)
+        if not parsed_date:
+             return HttpResponseBadRequest("Invalid Date")
+             
+        new_due_date = timezone.make_aware(datetime.datetime.combine(parsed_date, datetime.time.max))
+        
+        # Service Call
+        ExtensionService.process_acceptance(promise, new_due_date)
+        
+        return HttpResponse('<span class="text-green-500 font-bold">Agreed (Frozen)</span>')
+    return HttpResponseBadRequest("Invalid state")
+
+@login_required
+@require_POST
+def reject_extension(request, promise_id):
+    """
+    HTMX: Lender rejects extension.
+    """
+    from .services import ExtensionService
+    promise = get_object_or_404(Promise, pk=promise_id, lender=request.user)
+    
+    if promise.status == Promise.State.EXTENSION_REQUESTED:
+        ExtensionService.process_rejection(promise)
+        return HttpResponse('<span class="text-red-500 font-bold">Rejected</span>')
     return HttpResponseBadRequest("Invalid state")

@@ -106,7 +106,7 @@ class TransactionService:
 
     @staticmethod
     @transaction.atomic
-    def create_transaction(debit_user: User, credit_user: User, amount: float, transaction_type: str = 'EXPENSE'):
+    def create_transaction(debit_user: User, credit_user: User, amount: float, transaction_type: str = 'EXPENSE', due_date=None):
         """
         Creates a simple transaction (Expense or Payment).
         Also manages Lifecycle of Promises.
@@ -120,88 +120,95 @@ class TransactionService:
         
         if transaction_type == 'EXPENSE':
             # Create a Promise to pay back
-            # Default due date: 30 days from now
+            # Default due date: 7 days from now (if not specified)
             from .models import Promise # Loop avoidance
             import datetime
+            
+            if not due_date:
+                due_date = timezone.now() + datetime.timedelta(days=7)
+                
             Promise.objects.create(
                 borrower=debit_user,
                 lender=credit_user,
                 amount=amount,
                 status=Promise.State.DUE,
-                original_due_date=timezone.now() + datetime.timedelta(days=30)
+                original_due_date=due_date
             )
             
         elif transaction_type == 'PAYMENT':
-            # Resolve existing promises?
-            # For this MVP, we won't auto-resolve promises because a payment might cover multiple or partial promises.
-            # But we could 'Settle' the oldest ones.
-            # Leaving as Future Work or "Manual Settlement" in Admin for now to keep complexity down.
-            pass
+            # Resolve existing promises logic: "Burn Down" strategy
+            # When A pays B, we look for A's promises to B and settle them oldest first.
+            from .models import Promise
+            
+            # Fetch active promises from Debtor (Payer) to Creditor (Payee)
+            # In a PAYMENT transaction:
+            # debit_user = Payee (Recipient)
+            # credit_user = Payer (Sender)
+            # We want to settle promises where Payer owed Payee.
+            active_promises = Promise.objects.filter(
+                borrower=credit_user, # Payer
+                lender=debit_user     # Payee
+            ).exclude(status=Promise.State.SETTLED).order_by('created_at')
+            
+            remaining_payment = amount
+            
+            for promise in active_promises:
+                if remaining_payment <= 0:
+                    break
+                    
+                # Full settlement of this promise
+                if remaining_payment >= promise.amount:
+                    promise.status = Promise.State.SETTLED
+                    promise.save()
+                    remaining_payment -= float(promise.amount)
+                else:
+                    # For MVP, we won't partial settle.
+                    pass
 
-class GraphService:
+class ExtensionService:
     """
-    Implements Graph Simplification (Min-Cash-Flow).
-    Algorithm: Greedy Approach with Heaps.
-    Complexity: O(N * M) or better using Heaps O(N log N).
+    Handles the negotiation logic for Promise Extensions.
     """
     
     @staticmethod
-    def simplify_debts(balances: Dict[int, float]) -> List[Tuple[int, int, float]]:
+    @transaction.atomic
+    def process_rejection(promise: 'Promise'):
         """
-        Simplifies debts to minimize transaction count.
-        Input: Dict mapping user_id -> net_balance (+ve = credit, -ve = debit)
-        Output: List of tuples (debtor_id, creditor_id, amount)
+        Lender rejects the extension.
+        Penalty: Decreases Lender's Empathy Score.
         """
-        debtors = [] # Max-heap for debtors (magnitude)
-        creditors = [] # Max-heap for creditors (magnitude)
+        lender_profile = promise.lender.profile
         
-        for user_id, amount in balances.items():
-            if amount < -0.01:
-                # Debtor: owes money. Magnitude is -amount.
-                # We want max magnitude. Heapq is min-heap.
-                # Push -magnitude = -(-amount) = amount.
-                # Example: balance -100. Mag 100. Push -100.
-                # Wait, balance is -100. Magnitude is 100.
-                # If we push balance directly (-100), then -100 < -50.
-                # So we pop -100 (Balance -100) first.
-                # So yes, push (amount, user_id) works directly for Debtors if we want largest debt first?
-                # -100 is smaller than -50. Yes.
-                heapq.heappush(debtors, (amount, user_id))
-            elif amount > 0.01:
-                # Creditor: owed money. Magnitude is amount.
-                # We want max magnitude. Heapq is min-heap.
-                # Push -amount. (e.g. 100 -> -100).
-                # -100 < -50. So we pop -100.
-                heapq.heappush(creditors, (-amount, user_id))
+        # Penality: -0.5 Empathy (Hardcoded for now)
+        lender_profile.empathy_index = max(0.0, lender_profile.empathy_index - 0.5)
+        lender_profile.save()
         
-        transactions = []
+        # Reset Promise State
+        promise.status = 'DUE' # Use string or import Promise.State
+        promise.save()
         
-        while debtors and creditors:
-            # Debtor pop: -100 (Max debt magnitude)
-            debt_val, debtor_id = heapq.heappop(debtors)
-            debt_mag = -debt_val # 100
-            
-            # Creditor pop: -100 (Max credit magnitude)
-            cred_val, creditor_id = heapq.heappop(creditors)
-            cred_mag = -cred_val # 100
-            
-            # Minimal amount to settle
-            amount = min(debt_mag, cred_mag)
-            
-            # Record transaction
-            transactions.append((debtor_id, creditor_id, amount))
-            
-            # Update remaining
-            rem_debt = debt_mag - amount
-            rem_cred = cred_mag - amount
-            
-            # Push back if non-zero
-            if rem_debt > 0.01:
-                # Push back as negative balance: -rem_debt
-                heapq.heappush(debtors, (-rem_debt, debtor_id))
-            
-            if rem_cred > 0.01:
-                # Push back as negative magnitude: -rem_cred
-                heapq.heappush(creditors, (-rem_cred, creditor_id))
-                
-        return transactions
+    @staticmethod
+    @transaction.atomic
+    def process_acceptance(promise: 'Promise', new_due_date):
+        """
+        Lender accepts the extension (possibly with a modified date).
+        Reward: Increases Relationship Synergy.
+        """
+        # Update Promise
+        promise.original_due_date = new_due_date
+        promise.status = 'AGREED'
+        promise.save()
+        
+        # Improve Synergy
+        # Ensure consistent ordering
+        u1, u2 = (promise.borrower, promise.lender) if promise.borrower.id < promise.lender.id else (promise.lender, promise.borrower)
+        
+        rel, created = Relationship.objects.get_or_create(
+            user_a=u1,
+            user_b=u2
+        )
+        
+        # Boost Synergy: +2.0
+        rel.synergy_score = min(100.0, rel.synergy_score + 2.0)
+        rel.save()
+

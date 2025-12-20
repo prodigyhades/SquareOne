@@ -5,6 +5,7 @@ MAINTAIN A JOURNAL
 - behaviour analysis
 - owes/owned/net worth graph
 - Having a custom currency (Berries)
+- Net worth on calendar
 
 -- TARGET AUDIENCE
 -- ERROR HANDLING

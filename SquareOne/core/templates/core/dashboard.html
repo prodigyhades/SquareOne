@@ -54,11 +54,35 @@
             <div class="relative group">
                 <input type="number" name="amount" class="w-full bg-transparent border-b border-zinc-800 py-3 text-3xl font-light focus:border-amber-500 outline-none text-white transition-colors placeholder-zinc-800" placeholder="0.00" required>
             </div>
+            
+            <!-- Due Date (Default: 1 Week) -->
+            <div class="relative group pt-2">
+                <label class="block text-xs uppercase tracking-widest text-zinc-600 font-bold mb-1">Due Date</label>
+                <input type="date" name="due_date" id="due-date-input" class="w-full bg-zinc-900/50 border-b border-zinc-800 py-2 text-lg focus:border-amber-500 outline-none text-zinc-300 transition-colors uppercase tracking-widest" required>
+            </div>
+
             <input type="hidden" name="description" value="Split Equally">
             <button type="submit" class="w-full bg-zinc-100 hover:bg-white text-zinc-950 text-lg font-bold py-4 rounded-xl transition-transform active:scale-95 shadow-lg shadow-zinc-900/20 h-[60px] flex items-center justify-center">
                 Split Equally
             </button>
         </form>
+        
+        <script>
+            // Set default due date to 1 week from now
+            document.addEventListener("DOMContentLoaded", function() {
+                const dateInput = document.getElementById('due-date-input');
+                const today = new Date();
+                const nextWeek = new Date(today);
+                nextWeek.setDate(today.getDate() + 7);
+                
+                // Format YYYY-MM-DD
+                const yyyy = nextWeek.getFullYear();
+                const mm = String(nextWeek.getMonth() + 1).padStart(2, '0');
+                const dd = String(nextWeek.getDate()).padStart(2, '0');
+                
+                dateInput.value = `${yyyy}-${mm}-${dd}`;
+            });
+        </script>
     </div>
 
     <!-- Active Promises (Full Width) -->
@@ -83,9 +107,24 @@
                             </div>
                             <div id="promise-status-{{ p.id }}">
                                 {% if p.status == 'DUE' %}
-                                    <button hx-post="{% url 'request_extension' p.id %}" hx-swap="outerHTML" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-1 rounded">
-                                        Request Extension
-                                    </button>
+                                    <details class="group relative">
+                                        <summary class="list-none cursor-pointer text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-3 py-2 rounded inline-flex items-center gap-2 transition-colors">
+                                            Request Extension
+                                            <svg class="w-3 h-3 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </summary>
+                                        <div class="absolute right-0 mt-2 w-64 p-4 bg-zinc-900 border border-zinc-800 rounded-xl shadow-xl z-10 glass-panel">
+                                            <form hx-post="{% url 'request_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-status-{{ p.id }}">
+                                                {% csrf_token %}
+                                                <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">New Date</label>
+                                                <input type="date" name="requested_date" class="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-sm text-white mb-3 focus:border-amber-500 outline-none" required>
+                                                
+                                                <label class="block text-[10px] uppercase text-zinc-500 font-bold mb-1">Reason</label>
+                                                <textarea name="reason" rows="2" class="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-sm text-white mb-3 focus:border-amber-500 outline-none" placeholder="Short note..." required></textarea>
+                                                
+                                                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-500 text-black font-bold text-xs py-2 rounded">Submit Request</button>
+                                            </form>
+                                        </div>
+                                    </details>
                                 {% else %}
                                     <span class="text-sm text-yellow-500">{{ p.get_status_display }}</span>
                                 {% endif %}
@@ -102,18 +141,37 @@
                 <h3 class="text-lg font-semibold text-zinc-400 mb-2">Promises Received (People owe you)</h3>
                 <div class="space-y-2">
                     {% for p in promises.received %}
-                        <div class="p-3 bg-black rounded border border-zinc-800 flex justify-between items-center">
-                            <div>
-                                <div class="text-white font-bold">From {{ p.borrower.username }}</div>
-                                <div class="text-sm text-zinc-500">Amount: {{ p.amount }}</div>
+                        <div class="p-3 bg-black rounded border border-zinc-800 flex flex-col gap-2">
+                            <div class="flex justify-between items-center w-full">
+                                <div>
+                                    <div class="text-white font-bold">From {{ p.borrower.username }}</div>
+                                    <div class="text-sm text-zinc-500">Amount: {{ p.amount }}</div>
+                                </div>
+                                <div class="text-right">
+                                    {% if p.status == 'EXTENSION_REQUESTED' %}
+                                        <span class="text-xs font-bold text-yellow-500 animate-pulse">Action Required</span>
+                                    {% else %}
+                                        <span class="text-xs text-zinc-600">{{ p.get_status_display }}</span>
+                                    {% endif %}
+                                </div>
                             </div>
-                            <div id="promise-action-{{ p.id }}">
+                            
+                            <div id="promise-action-{{ p.id }}" class="w-full">
                                 {% if p.status == 'EXTENSION_REQUESTED' %}
-                                    <button hx-post="{% url 'agree_extension' p.id %}" hx-swap="outerHTML" class="text-xs bg-green-900 hover:bg-green-800 text-green-300 px-3 py-1 rounded border border-green-700">
-                                        Agree
-                                    </button>
-                                {% else %}
-                                    <span class="text-sm text-zinc-500">{{ p.get_status_display }}</span>
+                                    <div class="bg-zinc-900/50 p-2 rounded border border-zinc-800 text-sm mt-1">
+                                        <p class="text-zinc-300"><span class="text-zinc-500 text-xs uppercase">Proposed:</span> {{ p.requested_due_date|date:"M d" }}</p>
+                                        <p class="text-zinc-400 italic text-xs mb-2">"{{ p.extension_reason|default:'No reason provided.' }}"</p>
+                                        
+                                        <form hx-post="{% url 'accept_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}" class="flex gap-2 items-end">
+                                            {% csrf_token %}
+                                            <div class="flex-1">
+                                                <label class="block text-[10px] text-zinc-500 mb-1">Accept Date</label>
+                                                <input type="date" name="new_due_date" value="{{ p.requested_due_date|date:'Y-m-d' }}" class="w-full bg-black border border-zinc-700 rounded px-2 py-1 text-xs text-white focus:border-green-500 outline-none">
+                                            </div>
+                                            <button type="submit" class="bg-green-700 hover:bg-green-600 text-white text-xs font-bold px-3 py-1.5 rounded h-[26px]">Accept</button>
+                                            <button hx-post="{% url 'reject_extension' p.id %}" hx-swap="outerHTML" hx-target="#promise-action-{{ p.id }}" class="bg-red-900/50 hover:bg-red-900 text-red-300 border border-red-800 text-xs font-bold px-3 py-1.5 rounded h-[26px]">Reject</button>
+                                        </form>
+                                    </div>
                                 {% endif %}
                             </div>
                         </div>
