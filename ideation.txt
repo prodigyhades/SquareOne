@@ -4,7 +4,10 @@ MAINTAIN A JOURNAL
 
 - behaviour analysis
 - owes/owned/net worth graph
+- Having a custom currency (Berries)
 
+-- ERROR HANDLING
+-- PENDING TAB
 
 VOCAB: 
 1. Self-inflating rating: collusion, sybil attack

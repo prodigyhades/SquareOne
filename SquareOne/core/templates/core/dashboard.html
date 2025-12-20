@@ -1,0 +1,67 @@
+{% extends 'core/base.html' %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+    <!-- User Stats (Top Left) -->
+    <div class="bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
+        <h2 class="text-xl font-bold mb-4 text-green-500">Your Trust Score</h2>
+        <div class="flex justify-between items-center">
+            <div>
+                <p class="text-zinc-400 text-sm">Reliability</p>
+                <p class="text-3xl font-mono">{{ profile.reliability_rating|floatformat:0 }}</p>
+            </div>
+            <div>
+                <p class="text-zinc-400 text-sm">Empathy Index</p>
+                <p class="text-3xl font-mono">{{ profile.empathy_index|floatformat:0 }}</p>
+            </div>
+            <div class="text-center">
+                <span class="text-4xl">
+                    {% if profile.reliability_rating > 900 %}🛡️{% else %}⚠️{% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Action: Add Expense (Top Right) - Hick's Law Optimized -->
+    <div class="bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
+        <h2 class="text-xl font-bold mb-4 text-red-500">Add Expense</h2>
+        <form hx-post="{% url 'add_transaction' %}" hx-swap="none" class="space-y-4">
+            <div>
+                <label class="block text-sm text-zinc-400 mb-1">To who?</label>
+                <!-- Simple Text Input for Username for MVP -->
+                <input type="text" name="credit_user" class="w-full bg-black border border-zinc-800 rounded p-2 focus:border-red-500 outline-none text-white" placeholder="Username">
+            </div>
+            <div>
+                <label class="block text-sm text-zinc-400 mb-1">How much?</label>
+                <input type="number" name="amount" class="w-full bg-black border border-zinc-800 rounded p-2 focus:border-red-500 outline-none text-white" placeholder="0.00">
+            </div>
+            <button type="submit" class="w-full bg-white hover:bg-zinc-200 text-black font-bold py-3 rounded-lg transition-colors">
+                Split Equally (Def.)
+            </button>
+        </form>
+    </div>
+
+    <!-- Network / Balances (Bottom) -->
+    <div class="col-span-1 md:col-span-2 bg-zinc-900 p-6 rounded-xl shadow-lg border border-zinc-800">
+        <h2 class="text-xl font-bold mb-4 text-white">Network Balances</h2>
+        <div class="space-y-2">
+            {% for user_id, amount in balances.items %}
+                <div class="flex justify-between items-center p-3 bg-black rounded border border-zinc-800">
+                    <span class="font-bold">User {{ user_id }}</span> <!-- In real app, resolve ID to Name -->
+                    <span class="font-mono {% if amount > 0 %}text-green-500{% else %}text-red-500{% endif %}">
+                        {% if amount > 0 %} +{{ amount }} {% else %} {{ amount }} {% endif %}
+                    </span>
+                    {% if amount < 0 %}
+                    <!-- Fitts's Law: Pay Button is prominent -->
+                    <button class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-bold text-sm">
+                        Settle Up
+                    </button>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <p class="text-zinc-500">No active debts.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

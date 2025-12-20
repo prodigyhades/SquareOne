@@ -1,0 +1,42 @@
+from .models import Profile, Relationship, LedgerEntry
+from django.db.models import Sum, Q, F
+from django.contrib.auth.models import User
+from typing import List, Dict, Any
+
+# Data Access Layer (Readers)
+# Pattern: Information Expert
+
+def get_profile(user: User) -> Profile:
+    return Profile.objects.get(user=user)
+
+def get_user_reliability(user: User) -> float:
+    return getattr(user.profile, 'reliability_rating', 0.0)
+
+def get_relationships_for_user(user: User) -> List[Dict[str, Any]]:
+    """
+    Returns specific relationship details for a user.
+    """
+    rels = Relationship.objects.filter(Q(user_a=user) | Q(user_b=user))
+    return rels
+
+def get_net_balances(user: User) -> Dict[str, float]:
+    """
+    Calculates net balances (Credits - Debits) for a user against all others.
+    """
+    credits = LedgerEntry.objects.filter(credit_user=user).values('debit_user').annotate(total=Sum('amount'))
+    debits = LedgerEntry.objects.filter(debit_user=user).values('credit_user').annotate(total=Sum('amount'))
+    
+    balances = {}
+    
+    for c in credits:
+        other = c['debit_user']
+        balances[other] = balances.get(other, 0) + float(c['total'])
+        
+    for d in debits:
+        other = d['credit_user']
+        balances[other] = balances.get(other, 0) - float(d['total'])
+        
+    return balances
+
+def get_top_lenders_by_empathy(limit: int = 3):
+    return Profile.objects.order_by('-empathy_index')[:limit]
