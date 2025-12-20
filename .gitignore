@@ -21,3 +21,6 @@ venv.bak/
 # IDEs
 .vscode/
 .idea/
+
+ideation.txt
+master_prompt
