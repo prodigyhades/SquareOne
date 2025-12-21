@@ -1,8 +1,13 @@
+"""
+Core App URL Routing
+Maps specific URL paths (like /dashboard, /login) to the corresponding view functions in the core app.
+"""
 from django.urls import path
 from . import views
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('integration/debug/analytics/', views.debug_analytics_view, name='debug_analytics'),
     path('add-transaction/', views.add_transaction, name='add_transaction'),
     path('settle-debt/', views.settle_debt, name='settle_debt'),
     path('groups/create/', views.create_group, name='create_group'),

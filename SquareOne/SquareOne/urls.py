@@ -15,6 +15,10 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+"""
+SquareOne URL Configuration
+The root URL router that dispatches incoming HTTP requests to the appropriate app-level URL configurations (e.g., 'core.urls').
+"""
 from django.contrib import admin
 from django.urls import path, include
 

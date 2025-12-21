@@ -1,3 +1,7 @@
+"""
+Data Selectors
+Encapsulates complex database queries (read operations) to provide views with the exact data needed.
+"""
 from .models import Profile, Relationship, LedgerEntry
 from django.db.models import Sum, Q
 from django.contrib.auth.models import User

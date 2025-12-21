@@ -1,3 +1,7 @@
+<!-- 
+Promise List Template
+Displays all active and past promises (loans/debts) for the user.
+-->
 {% extends base_template %}
 
 {% block content %}
@@ -74,6 +78,19 @@
                                 {% endif %}
                             </div>
                         </div>
+                        
+                        <!-- [INTEGRATION] Recovery Advisor Badge -->
+                        {% if p.recommended_action %}
+                        <div class="mb-2">
+                             <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mr-2">Suggested Action:</span>
+                             <span class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium bg-indigo-400/10 text-indigo-400 ring-1 ring-inset ring-indigo-400/30">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3 h-3">
+                                  <path d="M8.5 4.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10.9 12.006c.11.542-.327.994-.894.994H2.006c-.567 0-1.004-.452-.894-.994a7.002 7.002 0 0 1 9.788 0ZM8.75 2.75a.75.75 0 0 0-1.5 0V4H6a.75.75 0 0 0 0 1.5h1.25v1.25a.75.75 0 0 0 1.5 0V5.5H10a.75.75 0 0 0 0-1.5H8.75V2.75Z" />
+                                </svg>
+                                {{ p.recommended_action }}
+                             </span>
+                        </div>
+                        {% endif %}
                         
                         <div id="promise-action-{{ p.id }}" class="mt-2">
                             {% if p.status == 'EXTENSION_REQUESTED' %}

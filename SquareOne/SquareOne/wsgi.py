@@ -7,6 +7,10 @@ For more information on this file, see
 https://docs.djangoproject.com/en/6.0/howto/deployment/wsgi/
 """
 
+"""
+WSGI Config for SquareOne
+Entry point for WSGI-compatible web servers to serve the project in production environments.
+"""
 import os
 
 from django.core.wsgi import get_wsgi_application
