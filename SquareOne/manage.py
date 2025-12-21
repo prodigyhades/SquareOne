@@ -1,5 +1,8 @@
 #!/usr/bin/env python
-"""Django's command-line utility for administrative tasks."""
+"""
+Django Management Utility
+Command-line entry point for administrative tasks like running the server, migrations, and tests.
+"""
 import os
 import sys
 

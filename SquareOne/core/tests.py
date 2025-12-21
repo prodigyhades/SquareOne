@@ -1,3 +1,7 @@
+"""
+Unit & Integration Tests
+Verifies the correctness of models, views, and business logic to ensure system stability.
+"""
 from django.test import TestCase
 from .services import ScoringService, GraphService
 import math

@@ -1,3 +1,7 @@
+"""
+Input Forms & Validation
+Defines HTML form representations and validation logic for user inputs (e.g., Logins, adding Expenses).
+"""
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User

@@ -1,3 +1,7 @@
+<!--
+Dashboard Template
+The main landing page for authenticated users, displaying an overview of their groups, promises, and stats.
+-->
 {% extends base_template|default:'core/base.html' %}
 
 {% block content %}
@@ -36,6 +40,12 @@
                  <div class="text-[9px] text-zinc-500 dark:text-zinc-600 font-bold uppercase tracking-widest mb-1">Net Position</div>
                  <div class="text-3xl font-mono font-bold {% if net_balance >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-600 dark:text-red-400{% endif %} tracking-tighter leading-none">
                     {% if net_balance > 0 %}+{% endif %}{{ net_balance|floatformat:0 }}
+                 </div>
+                 
+                 <!-- [INTEGRATION] AI Recovery Advisor Output -->
+                 <div class="mt-2 inline-flex items-center gap-1.5 px-2 py-1 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                    <span class="text-[10px] font-mono text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">AI Suggestion: <span class="text-indigo-600 dark:text-indigo-400 font-bold">{{ recovery_suggestion }}</span></span>
                  </div>
             </div>
             

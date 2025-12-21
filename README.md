@@ -26,9 +26,24 @@ A rigid state-machine governing the lifecycle of a debt:
 *   **Group Dynamics**: Manage expenses within dedicated circles.
 *   **Graph Simplification**: (Beta) Algorithmic reduction of debt cycles within groups to minimize total transaction volume.
 
+## Architecture & Algorithms
+
+### The "Why" - Service Layer Pattern
+This project adopts a **Service Layer Architecture** combined with **Selectors** (inspired by GRASP patterns & Django Styleguide) to ensure scalability:
+-   **Models**: Lean and focused on data structure.
+-   **Service Layer (`services.py`)**: The "Heart" of the application. Encapsulates business logic (Transactions, Scoring) to keep views clean.
+-   **Selectors (`selectors.py`)**: Dedicated functions for optimized data fetching.
+
+### Graph Simplification Algorithm
+To verify the "Debt Simplification" requirement, we implemented a **Min-Cash-Flow Algorithm** using a Greedy Strategy (O(N \log N)):
+1.  **Net Balances**: Calculate credit/debit position for every user.
+2.  **Partition**: Separate into Debtors and Creditors.
+3.  **Greedy Match**: Pop max debtor and max creditor, settle minimum of `abs(debt)` and `credit`, repeat.
+
+
 ## Tech Stack
 
-*   **Backend**: Django 5.x (Python)
+*   **Backend**: Django 6.0 (Python)
 *   **Frontend**: HTMX + Django Templates
 *   **Styling**: TailwindCSS
 *   **Database**: SQLite (Dev) / PostgreSQL (Ready)

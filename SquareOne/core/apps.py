@@ -1,3 +1,7 @@
+"""
+App Configuration
+Configures the 'core' application, including unique naming and signal registration on startup.
+"""
 from django.apps import AppConfig
 
 

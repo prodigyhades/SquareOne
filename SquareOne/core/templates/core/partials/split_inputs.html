@@ -1,5 +1,8 @@
 
-
+<!-- 
+Split Inputs Partial
+Dynamically rendered inputs for different expense split methods (Equal, Percentage, Exact Amount).
+-->
 {% if split_type == 'EQUAL' %}
     <div class="p-4 bg-zinc-50 dark:bg-zinc-900 rounded border border-zinc-300 dark:border-zinc-700 transition-colors">
         <p class="text-zinc-500 dark:text-zinc-400 text-sm mb-2">Split equally among {{ members|length }} members.</p>

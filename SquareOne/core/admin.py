@@ -1,3 +1,7 @@
+"""
+Admin Interface Configuration
+Registers models with the Django Admin site, allowing for easy database management by administrators.
+"""
 from django.contrib import admin
 from .models import Profile, Relationship, LedgerEntry, Promise
 

@@ -1,3 +1,7 @@
+"""
+Core Application Views
+Handles HTTP requests, interacts with services/selectors, and renders templates or returns JSON responses for the UI.
+"""
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
@@ -7,6 +11,9 @@ from .selectors import get_net_balances, get_profile, get_active_promises, get_h
 from django.contrib.auth.models import User
 from .models import Promise, Group
 from django.db.models import Q
+from django.http import JsonResponse
+from .integrations.recovery_advisor import get_advisor
+from .integrations.data_export import get_user_risk_profile_flat
 
 def get_sidebar_context(user):
     """
@@ -50,10 +57,20 @@ def dashboard(request):
 
     profile = get_profile(user)
 
+    # [INTEGRATION] AI Recovery Advisor
+    # We simulate 'How would the system treat me?' using Total Payables
+    advisor = get_advisor()
+    # Mock features for the context of a general dashboard view
+    user_features = {
+        'reliability_rating': getattr(profile, 'reliability_rating', 100),
+    }
+    # Pass total debt as the 'amount' context
+    recovery_suggestion = advisor.get_recommendation(user_features, float(total_payables))
 
     
     context = {
         'profile': profile,
+        'recovery_suggestion': recovery_suggestion, # AI Injection
         'balances': balances,
 
         'heatmap': get_heatmap_data(user),
@@ -242,6 +259,24 @@ def promise_list(request):
 
 
     promises = get_active_promises(request.user)
+    
+    # [INTEGRATION] Inject Recovery Advisor Recommendations
+    # Data Science 'Next Best Action' Socket
+    from .integrations.recovery_advisor import get_advisor
+    advisor = get_advisor()
+    
+    # Attach recommendations to 'received' promises (Credits)
+    # Note: We are modifying the queryset results on the fly for display.
+    # In a larger app, this might be done in the Service layer or a specific Serializer.
+    for p in promises['received']:
+        # Mock feature set passed to ML model
+        user_features = {
+            'reliability_rating': getattr(p.borrower.profile, 'reliability_rating', 0),
+            # Add more features as needed: 'days_overdue': p.days_overdue, etc.
+        }
+        # Dynamically attach attribute for template
+        p.recommended_action = advisor.get_recommendation(user_features, float(p.amount))
+
     base_template = 'core/partials/base_partial.html' if request.headers.get('HX-Request') else 'core/base.html'
     
     context = {
@@ -249,7 +284,7 @@ def promise_list(request):
         'base_template': base_template
     }
     context.update(get_sidebar_context(request.user))
-    context.update(get_sidebar_context(request.user))
+    # context.update(get_sidebar_context(request.user)) # Removed duplicate call
     return render(request, 'core/promise_list.html', context)
 
 @login_required
@@ -421,3 +456,12 @@ def signup(request):
         from .forms import SignUpForm
         form = SignUpForm()
     return render(request, 'registration/signup.html', {'form': form})
+
+@login_required
+def debug_analytics_view(request):
+    """
+    Temporary Integration QA View
+    Exposes the raw Data Mart JSON for verification.
+    """
+    data = get_user_risk_profile_flat(request.user.id)
+    return JsonResponse(data)

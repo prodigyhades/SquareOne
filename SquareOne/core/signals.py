@@ -1,3 +1,7 @@
+"""
+Signal Receivers
+Handles event-driven side effects, such as creating a user profile automatically when a user signs up.
+"""
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.contrib.auth.models import User

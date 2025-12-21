@@ -1,3 +1,7 @@
+"""
+Synergy Data Fix Script
+A standalone maintenance script used to correct or backfill synergy data for groups/users explicitly.
+"""
 import os
 import django
 

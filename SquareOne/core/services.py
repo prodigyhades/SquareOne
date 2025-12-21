@@ -1,3 +1,7 @@
+"""
+Business Logic & Mutations
+Encapsulates complex write operations (creates, updates) to keep views clean and ensure data integrity.
+"""
 from django.db import transaction
 from django.utils import timezone
 from .models import LedgerEntry, Profile, Relationship
