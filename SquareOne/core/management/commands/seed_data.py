@@ -54,7 +54,6 @@ class Command(BaseCommand):
         # Infinity War: Spiderman, Hawkeye
         infinity_war, _ = Group.objects.get_or_create(
             name="Infinity War",
-            defaults={'created_by': created_users['spiderman']}
         )
         infinity_war.members.add(created_users['spiderman'], created_users['hawkeye'])
         self.stdout.write("Created Group: Infinity War")
@@ -62,7 +61,6 @@ class Command(BaseCommand):
         # Endgame: Spiderman, Hawkeye, Deadpool (Antman will join later)
         endgame, _ = Group.objects.get_or_create(
             name="Endgame",
-            defaults={'created_by': created_users['spiderman']}
         )
         endgame.members.add(created_users['spiderman'], created_users['hawkeye'], created_users['deadpool'])
         self.stdout.write("Created Group: Endgame")
@@ -72,5 +70,5 @@ class Command(BaseCommand):
     def _update_profile(self, user, reliability, empathy):
         profile, _ = Profile.objects.get_or_create(user=user)
         profile.reliability_rating = reliability
-        profile.empathy_score = empathy
+        profile.empathy_index = empathy
         profile.save()
