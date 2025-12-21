@@ -95,6 +95,9 @@ class LedgerEntry(models.Model):
     def __str__(self):
         return f"{self.debit_user} -> {self.credit_user}: {self.amount} ({self.transaction_type})"
 
+    class Meta:
+        verbose_name_plural = "Ledger Entries"
+
 
 class Promise(models.Model):
 
