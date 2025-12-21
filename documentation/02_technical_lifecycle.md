@@ -9,7 +9,7 @@ The initial prompt "CredResolve Assignment" provided core pillars: *Group Expens
 -   **Scale**: What if a group has 50 users? -> *Need for Graph Algorithms.*
 
 ### System Design: The "Modern Monolith"
-We deliberately chose a **Django 5 + HTMX** stack (The "Grandstack").
+We deliberately chose a **Django 6.0 + HTMX** stack (The "Grandstack").
 -   **Why not React + REST?** For a single-engineer project, the overhead of managing state synchronization (Redux), serialization (DRF), and dual deployments is unjustified.
 -   **Result**: We achieved "Rapid Application Development" (RAD). Server-side rendering with HTMX allowed us to build dynamic interfaces (like the "Split Type" toggle) with zero JSON parsing overhead.
 

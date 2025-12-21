@@ -1,7 +1,7 @@
 # The SquareOne Journey: From Calculator to Social Engine
 
 ## 1. The Spark: It’s Not About the Money
-It started with a frustrating realization while staring at a generic expense-splitting app. I saw numbers, "You owe $15," "Bob owes $50." But the numbers felt sterile. They didn't capture the *tension* of asking a friend for money back, or the *relief* when a reliable friend says, "I got you."
+It started with a frustrating realization while staring at a generic expense-splitting app. I saw numbers, "You owe Rs15," "Bob owes Rs50." But the numbers felt sterile. They didn't capture the *tension* of asking a friend for money back, or the *relief* when a reliable friend says, "I got you."
 
 Standard apps are just calculators. I wanted to build something that modeled the **social pressure** of debt.
 
@@ -29,7 +29,7 @@ I hit the brakes and refactored everything into a **Service Layer** architecture
 
 ### The Synergy Breakthrough
 The biggest technical "Aha!" moment came with the **Synergy Score**.
-I initially thought Trust was a single global number (like a credit score). But I realized: *I might trust Bob with $100, but I wouldn't trust Alice with $10.* Trust is **pairwise**.
+I initially thought Trust was a single global number (like a credit score). But I realized: *I might trust Bob with Rs100, but I wouldn't trust Alice with Rs10.* Trust is **pairwise**.
 
 I had to re-architect the scoring engine to track relationships (`User A <-> User B`) independently of global reputation. This added complexity—graph queries are harder than table lookups—but it made the system feel *real*.
 
