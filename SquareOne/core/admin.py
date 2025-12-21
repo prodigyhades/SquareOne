@@ -3,7 +3,18 @@ Admin Interface Configuration
 Registers models with the Django Admin site, allowing for easy database management by administrators.
 """
 from django.contrib import admin
-from .models import Profile, Relationship, LedgerEntry, Promise
+from .models import Profile, Relationship, LedgerEntry, Promise, Expense, Group
+
+@admin.register(Group)
+class GroupAdmin(admin.ModelAdmin):
+    list_display = ('name', 'created_at')
+    filter_horizontal = ('members',)
+
+@admin.register(Expense)
+class ExpenseAdmin(admin.ModelAdmin):
+    list_display = ('description', 'amount', 'payer', 'group', 'split_type', 'created_at')
+    list_filter = ('split_type', 'group')
+
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
